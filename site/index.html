@@ -1,183 +1,1357 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MyCCTV — camera and recorder viewer</title>
-  <meta name="description" content="Watch your NVR, DVR and IP cameras live, play back recordings and get alarms on Windows, macOS, Android phones and Google TV. Free and open source.">
-  <meta name="theme-color" content="#0B0F14">
-  <meta property="og:title" content="MyCCTV — camera and recorder viewer">
-  <meta property="og:description" content="Live view, playback and alarms for NVR/DVR recorders and IP cameras on Windows, macOS, Android and Google TV.">
-  <meta property="og:image" content="img/desktop-home.png">
-  <link rel="icon" type="image/png" href="img/icon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MyCCTV — camera and recorder viewer</title>
+<meta name="description" content="Watch your NVR, DVR and IP cameras live, play back recordings and get alarms on Windows, macOS, Android phones and Google TV. Free and open source.">
+<meta name="theme-color" content="#0B0F14">
+<meta property="og:type" content="website">
+<meta property="og:title" content="MyCCTV — camera and recorder viewer">
+<meta property="og:description" content="Live view, playback and alarms for NVR/DVR recorders and IP cameras on Windows, macOS, Android and Google TV.">
+<meta property="og:image" content="https://toolsbyjs.github.io/My_CCTV_Viewer/img/desktop-home.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%234F7CFF'/%3E%3Cstop offset='1' stop-color='%2330B0C8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='1' y='1' width='30' height='30' rx='8' fill='url(%23g)'/%3E%3Ccircle cx='15' cy='17' r='7.5' fill='none' stroke='%23fff' stroke-width='3.4'/%3E%3Ccircle cx='15' cy='17' r='2.6' fill='%23fff'/%3E%3Ccircle cx='23' cy='8.5' r='2' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="alternate icon" type="image/png" href="img/icon.png">
+<script>document.documentElement.classList.add('js');addEventListener('error',function(){document.documentElement.classList.remove('js')})</script>
+<style>
+/* VOICE   plain and practical, like the app's own help: what it does, on which screen, how to start
+   IDEA    the page is a live camera feed: on-screen clock, motion grid, night mode, a calm dark control room
+   PICTURE a live WebGL turret camera on a dark floor; its lens follows the pointer (PTZ) and patrols when idle;
+           a motion-detection grid lies in its field of view; infrared LEDs glow at night
+   COLOUR  the app's Midnight theme (src/theme.rs): ground #0B0F14, ink #F4F7FB, accent #4F7CFF, live teal #19C3B1,
+           motion amber #FFB020, alarm red #FF5470 (the playback legend)
+   TYPE    Segoe UI Variable Display + Segoe UI, Cascadia Code for the on-screen clock and figures (no font downloads)
+   LAYOUT  laptop: copy in the left 45%, camera on the right; phone: copy on top, camera beneath in the first screen */
+:root{
+  color-scheme:dark;
+  --bg:#0B0F14;--bg2:#0E131A;--panel:#121821;--card:#161D27;--field:#222C3A;--line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.13);
+  --ink:#F4F7FB;--text:#C3CDDA;--dim:#97A3B6;--mute:#6F7E94;
+  --ac:#4F7CFF;--ac2:#7C9DFF;--live:#19C3B1;--warn:#FFB020;--danger:#FF5470;
+  --r:18px;--max:1240px;--gut:max(5vw,16px);
+  --disp:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --sans:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --mono:"Cascadia Code","Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased}
+img{max-width:100%;height:auto;display:block}
+a{color:var(--ac2);text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--ac);outline-offset:3px;border-radius:6px}
+::selection{background:rgba(79,124,255,.45)}
+.wrap{max-width:var(--max);margin:0 auto;padding-inline:var(--gut)}
+code,kbd,.mono{font-family:var(--mono)}
+code{font-size:.9em;color:#d5e0f5;background:rgba(255,255,255,.05);padding:1px 6px;border-radius:6px}
+body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:
+  radial-gradient(1200px 700px at 80% -10%,rgba(79,124,255,.07),transparent 60%),
+  radial-gradient(900px 600px at -10% 40%,rgba(25,195,177,.04),transparent 60%),var(--bg)}
+
+/* progress + nav */
+.prog{position:fixed;top:0;left:0;right:0;height:2px;z-index:60;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,var(--ac),var(--live))}
+header.top{position:fixed;top:0;left:0;right:0;z-index:50;transition:background .3s,border-color .3s;border-bottom:1px solid transparent}
+header.top.solid{background:rgba(11,15,20,.74);backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);border-bottom-color:var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:20px;height:64px}
+.logo{display:flex;align-items:center;gap:10px;font:650 18px var(--disp);color:var(--ink);white-space:nowrap}
+.logo:hover{text-decoration:none}
+.logo img{width:30px;height:30px;border-radius:8px;box-shadow:0 0 18px rgba(79,124,255,.35)}
+nav.links{display:flex;gap:2px;flex:1;justify-content:center}
+nav.links a{color:var(--dim);font-size:14px;padding:6px 11px;border-radius:8px;white-space:nowrap}
+nav.links a:hover,nav.links a.on{color:var(--ink);background:rgba(255,255,255,.05);text-decoration:none}
+.kbtn{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.04);border:1px solid var(--line2);color:var(--dim);border-radius:10px;padding:6px 8px 6px 12px;font:13px var(--sans);cursor:pointer}
+.kbtn:hover{color:var(--ink);border-color:rgba(255,255,255,.25)}
+.kbtn kbd{font-size:11px;background:rgba(255,255,255,.07);border:1px solid var(--line2);border-radius:5px;padding:1px 6px;color:var(--ink)}
+.kbtn svg{width:16px;height:16px;display:none}
+.btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:13px 22px;border-radius:12px;font:600 15.5px var(--sans);color:#fff;background:linear-gradient(180deg,#6A90FF,#4F7CFF);border:0;cursor:pointer;white-space:nowrap;box-shadow:0 10px 30px -8px rgba(79,124,255,.65),inset 0 1px 0 rgba(255,255,255,.3),inset 0 -2px 0 rgba(0,0,0,.15);transition:transform .15s,box-shadow .2s,background .2s}
+.btn:hover{text-decoration:none;transform:translateY(-1px);box-shadow:0 16px 40px -8px rgba(79,124,255,.8),inset 0 1px 0 rgba(255,255,255,.35)}
+.btn:active{transform:translateY(1px)}
+.btn svg{width:18px;height:18px;flex:none}
+.btn.ghost{color:var(--ink);background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px var(--line2);backdrop-filter:blur(6px)}
+.btn.ghost:hover{background:rgba(255,255,255,.09)}
+
+/* HERO */
+.hero{position:relative;min-height:min(100svh,1000px);display:grid;align-items:center;overflow:hidden;isolation:isolate}
+#gl{position:absolute;inset:0;width:100%;height:100%;z-index:-1;display:block}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,rgba(11,15,20,.85),rgba(11,15,20,.5) 38%,transparent 60%)}
+.hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:120px;z-index:-1;background:linear-gradient(transparent,var(--bg));pointer-events:none}
+html.nogl .hero{background:radial-gradient(55% 65% at 72% 52%,rgba(79,124,255,.16),transparent 60%),radial-gradient(35% 45% at 75% 60%,rgba(25,195,177,.12),transparent 70%)}
+.hero-copy{width:100%;max-width:var(--max);margin:0 auto;padding:120px var(--gut) 110px;pointer-events:none}
+.hero-copy .in{max-width:560px}
+.hero-copy a,.hero-copy button{pointer-events:auto}
+.ver{display:inline-flex;align-items:center;gap:10px;padding:5px 12px 5px 6px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid var(--line2);color:var(--dim);font-size:13.5px;backdrop-filter:blur(6px)}
+.ver b{font:600 12px var(--mono);color:#fff;background:var(--ac);padding:2px 8px;border-radius:99px}
+.ver:hover{text-decoration:none;color:var(--ink)}
+h1{font:700 clamp(42px,6vw,78px)/1.03 var(--disp);letter-spacing:-.035em;margin:22px 0 20px;text-wrap:balance}
+h1 .sheen{background:linear-gradient(100deg,#fff 0%,#c9d7ff 35%,#9ef0e6 60%,#fff 85%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sheen 9s ease-in-out infinite}
+@keyframes sheen{0%,100%{background-position:100% 0}50%{background-position:0 0}}
+.lead{font-size:clamp(17px,1.5vw,19px);color:#b9c3d0;margin:0 0 30px;max-width:540px}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.fine{color:var(--dim);font-size:14px;margin:18px 0 0}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}
+.chip{font-size:13px;padding:5px 12px;border-radius:99px;background:rgba(11,15,20,.55);border:1px solid var(--line);color:var(--dim);backdrop-filter:blur(6px)}
+.osd{position:absolute;top:84px;right:var(--gut);display:flex;align-items:center;gap:14px;font:600 12.5px var(--mono);color:#dfe6f1;letter-spacing:.04em;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.8)}
+.osd .rec{display:flex;align-items:center;gap:7px;color:var(--danger)}
+.osd .rec i{width:8px;height:8px;border-radius:50%;background:var(--danger);box-shadow:0 0 10px var(--danger);animation:blink 1.6s infinite}
+.osd .mode{padding:2px 8px;border-radius:6px;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-weight:500}
+.osd .mode.night{border-color:rgba(255,84,112,.5);color:#ffb3c0}
+.hint{position:absolute;right:var(--gut);bottom:34px;font-size:13px;color:var(--mute);display:flex;align-items:center;gap:8px;pointer-events:none}
+.hint i{width:7px;height:7px;border-radius:50%;background:var(--live);box-shadow:0 0 10px var(--live);animation:blink 1.6s infinite}
+@keyframes blink{50%{opacity:.25}}
+.call{position:absolute;left:0;top:0;z-index:1;pointer-events:none;will-change:transform;opacity:0;transition:opacity .6s}
+.call.show{opacity:1}
+.call .dot{position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:50%;border:2px solid var(--ac2);background:var(--bg);box-shadow:0 0 12px var(--ac)}
+.call .ln{position:absolute;left:0;top:0;width:64px;height:1px;background:linear-gradient(90deg,var(--ac2),rgba(124,157,255,.2));transform-origin:0 0;transform:rotate(-38deg)}
+.call .lb{position:absolute;left:50px;top:-74px;white-space:nowrap;padding:8px 12px;border-radius:10px;background:rgba(11,15,20,.7);border:1px solid rgba(124,157,255,.32);backdrop-filter:blur(8px);font-size:12.5px;color:var(--dim);line-height:1.35}
+.call .lb b{display:block;font:600 15px var(--mono);color:var(--ink)}
+.call.l .ln{transform:rotate(-142deg)}
+.call.l .lb{left:auto;right:50px}
+.call.t .dot{border-color:var(--live);box-shadow:0 0 12px var(--live)}
+.call.t .ln{background:linear-gradient(90deg,var(--live),rgba(25,195,177,.2))}
+.call.t .lb{border-color:rgba(25,195,177,.35)}
+.call.a .dot{border-color:var(--warn);box-shadow:0 0 12px var(--warn)}
+.call.a .ln{background:linear-gradient(90deg,var(--warn),rgba(255,176,32,.2))}
+.call.a .lb{border-color:rgba(255,176,32,.35)}
+.call.d .ln{transform:rotate(38deg)}
+.call.d .lb{top:34px}
+.call.d.l .ln{transform:rotate(142deg)}
+
+/* generic section */
+section{position:relative;padding-block:clamp(64px,9vw,128px)}
+.kick{display:inline-flex;align-items:center;gap:8px;color:var(--ac2);font-size:14.5px;font-weight:600;margin-bottom:14px}
+.kick svg{width:16px;height:16px}
+h2{font:700 clamp(32px,4.2vw,54px)/1.06 var(--disp);letter-spacing:-.03em;margin:0 0 16px;text-wrap:balance;max-width:880px}
+.sub{color:var(--dim);font-size:clamp(16.5px,1.4vw,18.5px);margin:0 0 44px;max-width:720px}
+.glass{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015));border:1px solid var(--line);border-radius:var(--r);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+html.js .rv{opacity:0;transform:translateY(26px);transition:opacity .9s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1)}
+html.js .rv.in{opacity:1;transform:none}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.stat{background:var(--bg2);padding:26px 24px}
+.stat b{display:block;font:600 clamp(34px,4vw,50px)/1 var(--mono);letter-spacing:-.04em;color:var(--ink)}
+.stat b small{font-size:.5em;color:var(--dim);margin-left:3px;letter-spacing:0}
+.stat span{display:block;margin-top:10px;color:var(--dim);font-size:14.5px}
+.stat:nth-child(1) b{color:var(--ac2)}.stat:nth-child(4) b{color:var(--live)}
+
+/* video wall (features) */
+.wall{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:10px;border-radius:22px;background:#07090C;border:1px solid var(--line2);box-shadow:0 40px 100px -40px rgba(0,0,0,.9)}
+.cw{position:relative;overflow:hidden;border-radius:12px;padding:52px 24px 26px;min-height:250px;background:
+  radial-gradient(120% 90% at 80% 0%,rgba(79,124,255,.07),transparent 60%),
+  repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px),#0b0e13;
+  border:1px solid #1d2531;transition:border-color .25s,box-shadow .25s}
+.cw:hover,.cw:focus-within{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac),0 0 40px -10px rgba(79,124,255,.6)}
+.cw .tag{position:absolute;left:14px;top:12px;right:14px;display:flex;justify-content:space-between;gap:10px;font:600 11.5px var(--mono);letter-spacing:.06em;color:#c9d2df;text-shadow:0 1px 4px #000}
+.cw .tag .clk{color:var(--dim);font-weight:500}
+.cw .st{position:absolute;right:14px;bottom:12px;display:flex;align-items:center;gap:6px;font:600 10.5px var(--mono);letter-spacing:.08em;color:var(--mute)}
+.cw .st i{width:6px;height:6px;border-radius:50%;background:var(--c,var(--live));box-shadow:0 0 8px var(--c,var(--live))}
+.cw .ic{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;margin-bottom:16px;background:rgba(79,124,255,.1);border:1px solid rgba(79,124,255,.28);color:var(--ac2)}
+.cw .ic svg{width:22px;height:22px}
+.cw h3{margin:0 0 8px;font:650 19px/1.25 var(--disp)}
+.cw p{margin:0;color:var(--dim);font-size:15px}
+.cw::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(360px circle at var(--mx,50%) var(--my,50%),rgba(79,124,255,.1),transparent 45%)}
+.cw:hover::after{opacity:1}
+.wall-bar{display:flex;justify-content:center;margin-top:18px;position:relative}
+.wall-bar span{display:flex;align-items:center;gap:6px;padding:7px 10px;border-radius:14px;background:#151c26;border:1px solid var(--line2);box-shadow:0 14px 30px -10px rgba(0,0,0,.8)}
+.wall-bar button{display:grid;place-items:center;min-width:34px;height:34px;padding:0 10px;border-radius:9px;border:0;background:rgba(255,255,255,.05);color:var(--dim);font:600 13px var(--mono);cursor:pointer}
+.wall-bar button[aria-pressed=true]{background:var(--ac);color:#fff}
+.wall-bar small{color:var(--mute);font-size:12.5px;padding:0 8px}
+
+/* screens: monitor + tabs + phones */
+.screens{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.9fr);gap:clamp(24px,4vw,60px);align-items:center}
+.seg{position:relative;display:grid;width:100%;grid-template-columns:repeat(4,minmax(0,1fr));padding:5px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line2);margin-bottom:22px;max-width:100%}
+.seg button{position:relative;z-index:1;border:0;background:transparent;color:var(--dim);font:600 14.5px var(--sans);padding:10px 6px;border-radius:10px;cursor:pointer;white-space:nowrap}
+.seg button[aria-selected=true]{color:#fff}
+.seg .knob{position:absolute;top:5px;bottom:5px;left:5px;width:calc(25% - 2.5px);border-radius:10px;background:linear-gradient(180deg,#6A90FF,#4F7CFF);box-shadow:0 6px 20px -6px rgba(79,124,255,.8);transition:transform .45s cubic-bezier(.3,1.4,.5,1);transform:translateX(calc(var(--k,0) * 100%))}
+.scr-d h3{font:650 22px/1.2 var(--disp);margin:0 0 8px}
+.scr-d p{margin:0;color:var(--dim)}
+html.js .scr-d:not(.on){display:none}
+html:not(.js) .scr-d{margin-bottom:16px}
+.mon{perspective:2000px;position:relative}
+.mon-tilt{transform-style:preserve-3d;transform:rotateX(var(--tx,18deg)) rotateY(var(--ty,0deg));transition:transform .12s linear;will-change:transform}
+.mon-frame{position:relative;border-radius:16px;padding:10px;background:linear-gradient(160deg,#2a313b,#12171e 40%,#0b0e12);box-shadow:0 0 0 1px rgba(255,255,255,.07),0 50px 120px -30px rgba(0,0,0,.9),0 0 90px -20px rgba(79,124,255,.28),inset 0 1px 0 rgba(255,255,255,.12)}
+.mon-screen{position:relative;border-radius:9px;overflow:hidden;background:#000;aspect-ratio:1366/768}
+.mon-screen img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;cursor:zoom-in;opacity:0;transform:scale(1.02);transition:opacity .6s,transform 1s}
+.mon-screen img.on{opacity:1;transform:none}
+html:not(.js) .mon-screen img:first-child{opacity:1}
+.glare{position:absolute;inset:0;pointer-events:none;background:radial-gradient(600px circle at var(--gx,30%) var(--gy,0%),rgba(255,255,255,.1),transparent 45%),linear-gradient(115deg,rgba(255,255,255,.06),transparent 35%)}
+.mon-floor{position:absolute;left:8%;right:8%;bottom:-60px;height:80px;background:radial-gradient(50% 50% at 50% 50%,rgba(79,124,255,.24),transparent 70%);filter:blur(10px);pointer-events:none}
+.phones{display:flex;justify-content:center;gap:clamp(14px,3vw,40px);margin-top:clamp(56px,7vw,90px);perspective:1600px}
+.phone{width:min(210px,28vw);border-radius:30px;padding:8px;background:linear-gradient(160deg,#2a313b,#0f1318);box-shadow:0 0 0 1px rgba(255,255,255,.08),0 40px 80px -30px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.12);transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+.phone img{border-radius:23px;cursor:zoom-in}
+.phone figcaption{text-align:center;color:var(--mute);font-size:13px;margin-top:12px}
+.phone:nth-child(1){transform:rotateY(18deg) translateZ(-30px)}
+.phone:nth-child(3){transform:rotateY(-18deg) translateZ(-30px)}
+.phone:hover{transform:none}
+.scap{text-align:center;color:var(--mute);font-size:13.5px;margin-top:30px}
+
+/* playback timeline */
+.pb{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:clamp(20px,3vw,40px);align-items:stretch}
+.pb-copy ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.pb-copy li{position:relative;padding-left:22px;color:#b9c3d0;font-size:16px;line-height:1.5}
+.pb-copy li::before{content:"";position:absolute;left:2px;top:.62em;width:9px;height:1.5px;background:var(--ac2)}
+.pb-ui{padding:16px;display:flex;flex-direction:column;gap:14px}
+.vgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.vw{position:relative;aspect-ratio:16/9;border-radius:9px;overflow:hidden;border:1px solid #1d2531;background:
+  radial-gradient(90% 70% at 50% 110%,rgba(79,124,255,.06),transparent 70%),repeating-linear-gradient(0deg,rgba(255,255,255,.02) 0 1px,transparent 1px 3px),#07090c;transition:border-color .3s,box-shadow .3s}
+.vw.sel{border-color:var(--ac)}
+.vw.ev{border-color:var(--ec);box-shadow:inset 0 0 30px -10px var(--ec)}
+.vw .t{position:absolute;left:10px;top:8px;font:600 11px var(--mono);color:#cfd7e3;letter-spacing:.05em}
+.vw .tm{position:absolute;right:10px;top:8px;font:500 11px var(--mono);color:var(--dim)}
+.vw .ty{position:absolute;left:10px;bottom:8px;display:flex;align-items:center;gap:6px;font:600 10.5px var(--mono);letter-spacing:.08em;color:var(--mute);text-transform:uppercase}
+.vw .ty i{width:6px;height:6px;border-radius:50%;background:var(--ec,var(--mute))}
+.vw .noise{position:absolute;inset:0;opacity:.35;background:repeating-radial-gradient(circle at 30% 40%,rgba(255,255,255,.025) 0 1px,transparent 1px 3px);animation:nz .6s steps(3) infinite}
+@keyframes nz{33%{transform:translate(-1px,1px)}66%{transform:translate(1px,-1px)}}
+.pbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.pbar button{border:0;background:rgba(255,255,255,.06);color:var(--text);font:600 12.5px var(--mono);padding:7px 10px;border-radius:99px;cursor:pointer;white-space:nowrap}
+.pbar button:hover{background:rgba(255,255,255,.1)}
+.pbar button[aria-pressed=true]{background:var(--ac);color:#fff}
+.pbar .sp{flex:1}
+.pbar .lbl{color:var(--mute);font-size:13px;margin-right:4px}
+.pbar .play{width:34px;height:34px;padding:0;display:grid;place-items:center;border-radius:50%}
+.pbar .play svg{width:14px;height:14px}
+.legend{display:flex;gap:14px;font-size:12.5px;color:var(--dim)}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--c)}
+.track{position:relative;height:58px;border-radius:10px;background:#0a0d12;border:1px solid var(--line2);cursor:pointer;touch-action:none;overflow:hidden;user-select:none}
+.track .lane{position:absolute;left:0;right:0;top:10px;height:18px}
+.track .sg{position:absolute;top:0;height:100%;border-radius:3px;background:var(--c)}
+.track .sg.cont{opacity:.55;top:5px;height:8px}
+.track .ticks{position:absolute;left:0;right:0;bottom:4px;height:18px}
+.track .tk{position:absolute;bottom:0;transform:translateX(-50%);font:500 10.5px var(--mono);color:var(--mute);white-space:nowrap}
+.track .tk::before{content:"";position:absolute;left:50%;top:-8px;width:1px;height:5px;background:rgba(255,255,255,.15)}
+.track .cur{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 10px rgba(255,255,255,.7);pointer-events:none}
+.track .cur::before{content:"";position:absolute;top:0;left:-5px;border:6px solid transparent;border-top-color:#fff}
+.read{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.read b{font:600 26px var(--mono);letter-spacing:-.02em}
+.read span{font-size:13.5px;color:var(--dim)}
+.read em{font-style:normal;font:600 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:99px;border:1px solid var(--line2);color:var(--dim)}
+.demo{color:var(--mute);font-size:13px;margin:0}
+
+/* two routers pipeline */
+.pipe{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+.rail{position:absolute;top:34px;height:2px;overflow:hidden;border-radius:2px}
+.rail.r1{left:10%;right:50%;background:linear-gradient(90deg,rgba(79,124,255,.2),rgba(79,124,255,.5))}
+.rail.r2{left:50%;right:10%;background:linear-gradient(90deg,rgba(25,195,177,.5),rgba(25,195,177,.2))}
+.rail i{position:absolute;top:0;width:24%;height:100%;background:linear-gradient(90deg,transparent,#fff,transparent)}
+.rail.r1 i{left:-24%;animation:runR 3.2s linear infinite}
+.rail.r2 i{left:100%;animation:runL 3.2s linear infinite;animation-delay:1.6s}
+@keyframes runR{to{left:100%}}
+@keyframes runL{to{left:-24%}}
+.stn{position:relative;text-align:center;padding:0 6px}
+.node{width:68px;height:68px;margin:0 auto 18px;border-radius:20px;display:grid;place-items:center;background:linear-gradient(160deg,#1c232d,#0d1116);border:1px solid var(--line2);box-shadow:0 14px 30px -10px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.08)}
+.node svg{width:28px;height:28px;color:var(--c,var(--ac2))}
+.stn.me .node{background:linear-gradient(160deg,#4F7CFF,#2fa9c4);border-color:transparent;box-shadow:0 0 0 6px rgba(79,124,255,.12),0 0 40px rgba(79,124,255,.5)}
+.stn.me .node svg{color:#fff}
+.stn h3{font:650 17.5px var(--disp);margin:0 0 6px}
+.stn p{margin:0;color:var(--dim);font-size:14.5px;line-height:1.5}
+.stn .ip{display:inline-block;margin-top:8px;font:500 12px var(--mono);color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:1px 7px}
+.wires{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:26px 0 0;text-align:center;font-size:13.5px}
+.wires span{color:var(--dim)}
+.wires b{display:block;font:600 12px var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.wires .w1 b{color:var(--ac2)}.wires .w2 b{color:var(--live)}
+.rsteps{counter-reset:s;list-style:none;padding:0;margin:44px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.rsteps li{counter-increment:s;padding:24px;color:var(--dim);font-size:15px}
+.rsteps li::before{content:counter(s);display:grid;place-items:center;width:30px;height:30px;margin-bottom:12px;border-radius:50%;background:rgba(79,124,255,.14);color:var(--ac2);font:700 14px var(--mono)}
+.rsteps b{display:block;color:var(--ink);font:650 17px var(--disp);margin-bottom:6px}
+
+/* TVs */
+.tvs{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}
+.tw{overflow-x:auto;border-radius:var(--r)}
+.tt{width:100%;border-collapse:collapse;font-size:15px}
+.tt th,.tt td{text-align:left;padding:16px 20px;border-bottom:1px solid var(--line);vertical-align:top}
+.tt th{font:600 14px var(--sans);color:var(--dim);background:rgba(255,255,255,.02)}
+.tt tr:last-child td{border-bottom:0}
+.tt td:first-child{width:46%}
+.tt td span{display:block;color:var(--dim);font-size:14px;margin-top:2px}
+.tt td em{color:var(--ink)}
+.flow{margin-top:14px;padding:18px 20px;font-size:14px;color:var(--dim);display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.flow b{color:var(--ink);font-weight:600}
+.flow i{color:var(--ac2);font-style:normal}
+.remote{padding:26px}
+.remote h3{margin:0 0 6px;font:650 20px var(--disp)}
+.remote>p{margin:0 0 20px;color:var(--dim);font-size:15px}
+.dpad{display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(3,44px);gap:6px;justify-content:center;margin:0 auto 22px}
+.dpad .key{min-width:0;width:100%;height:100%}
+.krow{display:grid;gap:12px}
+.kc{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--dim);font-size:14px}
+.kc .ks{display:flex;align-items:center;gap:6px;flex:none}
+.key{display:inline-grid;place-items:center;min-width:40px;height:38px;padding:0 10px;border-radius:9px;font:600 13px var(--mono);color:#dfe5ec;cursor:pointer;user-select:none;
+  background:linear-gradient(180deg,#2b323d,#1b2028);border:1px solid #39414e;border-top-color:#4a5262;
+  box-shadow:0 4px 0 #07090c,0 8px 16px -4px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.07);transition:transform .07s,box-shadow .07s,border-color .15s,color .15s}
+.key:active,.key.down{transform:translateY(3px);border-color:var(--ac);color:#fff;box-shadow:0 1px 0 #07090c,0 0 22px -2px rgba(79,124,255,.75),inset 0 1px 0 rgba(255,255,255,.1)}
+.key.ok{border-radius:50%;font-size:12px}
+
+/* download */
+.dls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.dl{position:relative;padding:26px;display:flex;flex-direction:column;gap:14px;transition:border-color .3s,background .3s}
+.dl .pi{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;background:rgba(255,255,255,.04);border:1px solid var(--line2);color:var(--text)}
+.dl .pi svg{width:22px;height:22px}
+.dl h3{margin:0;font:650 21px var(--disp)}
+.dl p{margin:0;color:var(--dim);font-size:15px;flex:1}
+.dl .meta{color:var(--mute);font-size:13px;min-height:2.7em;font-variant-numeric:tabular-nums;font-family:var(--mono)}
+.dl.suggested{border-color:rgba(79,124,255,.6);background:linear-gradient(180deg,rgba(79,124,255,.1),rgba(79,124,255,.02));box-shadow:0 0 60px -20px rgba(79,124,255,.5)}
+.dl.suggested::before{content:"Your system";position:absolute;top:22px;right:22px;font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ac2);border:1px solid rgba(79,124,255,.45);padding:3px 8px;border-radius:99px}
+.dl.missing .btn{background:rgba(255,255,255,.06);color:var(--dim);box-shadow:none}
+.dl .btn{align-self:flex-start}
+.rel{color:var(--dim);font-size:14px;margin:22px 0 0;text-align:center}
+.gs{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.term{display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:#090c10;border:1px solid var(--line2);box-shadow:0 40px 80px -30px rgba(0,0,0,.9),0 0 60px -20px rgba(79,124,255,.18)}
+.term-bar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:linear-gradient(#1a1f27,#14181e);border-bottom:1px solid var(--line);font-size:13px;color:var(--dim)}
+.term-bar .tab{display:flex;align-items:center;gap:8px;background:#090c10;border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;padding:5px 12px;margin-bottom:-11px}
+.term-bar .tab svg{width:14px;height:14px;color:var(--ac2)}
+.term-bar .sp{flex:1}
+.copy{background:rgba(255,255,255,.05);border:1px solid var(--line2);color:var(--dim);font:600 12.5px var(--sans);padding:5px 11px;border-radius:7px;cursor:pointer}
+.copy:hover{color:var(--ink)}
+.term pre{flex:1;margin:0;padding:20px 20px 24px;font:14px/1.75 var(--mono);color:#d6dde6;overflow-x:auto;min-height:200px;white-space:pre}
+.term .pr{color:var(--ac2)}
+.term .cm{color:var(--mute)}
+.term .ok{color:var(--live)}
+.caret{display:inline-block;width:8px;height:1.1em;vertical-align:-3px;background:var(--ac);animation:blink 1s steps(1) infinite}
+.inst{padding:24px}
+.inst h3{margin:0 0 10px;font:650 18px var(--disp)}
+.inst ol{margin:0;padding-left:20px;color:var(--dim);font-size:14.5px;display:grid;gap:6px}
+.inst ol li::marker{color:var(--ac2);font-family:var(--mono)}
+.inst p{margin:14px 0 0;color:var(--dim);font-size:14px}
+
+/* first steps */
+.steps3{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.steps3 li{counter-increment:s;position:relative;padding:28px 26px;color:var(--dim);font-size:15.5px}
+.steps3 li::before{content:"0" counter(s);display:block;font:600 13px var(--mono);color:var(--ac2);margin-bottom:14px;letter-spacing:.06em}
+.steps3 b{display:block;color:var(--ink);font:650 19px var(--disp);margin-bottom:8px}
+.steps3 code{white-space:nowrap}
+.note{text-align:center;color:var(--dim);font-size:14.5px;margin:26px 0 0}
+
+/* faq */
+.faq{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.4fr);gap:clamp(24px,5vw,72px);align-items:start}
+.faq-h{position:sticky;top:110px}
+details{border-bottom:1px solid var(--line)}
+details summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:18px;padding:20px 2px;font:600 17.5px var(--disp)}
+details summary::-webkit-details-marker{display:none}
+details summary i{flex:none;width:30px;height:30px;border-radius:9px;border:1px solid var(--line2);display:grid;place-items:center;transition:transform .35s,background .3s,border-color .3s}
+details summary i::before{content:"+";font:400 20px/1 var(--sans);color:var(--dim)}
+details[open] summary i{transform:rotate(45deg);background:rgba(79,124,255,.14);border-color:rgba(79,124,255,.5)}
+details p{margin:0 0 22px;color:var(--dim);max-width:640px}
+
+/* docs */
+.dgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.doc{display:block;padding:20px;border-radius:14px;background:var(--card);border:1px solid var(--line);color:var(--ink);transition:transform .2s,border-color .2s,background .2s}
+.doc:hover{text-decoration:none;transform:translateY(-3px);border-color:rgba(79,124,255,.45);background:#19212d}
+.doc h3{margin:0 0 4px;font:650 16.5px var(--disp);display:flex;justify-content:space-between;gap:8px}
+.doc h3::after{content:"\2197";color:var(--mute);font-weight:400;transition:color .2s,transform .2s}
+.doc:hover h3::after{color:var(--ac2);transform:translate(2px,-2px)}
+.doc p{margin:0;color:var(--dim);font-size:14.5px}
+
+/* final cta: a small CSS turret camera */
+.final{text-align:center;overflow:hidden}
+.cam{position:relative;width:200px;height:170px;margin:0 auto 40px;animation:float 6s ease-in-out infinite}
+.cam .base{position:absolute;left:10px;right:10px;bottom:0;height:34px;border-radius:50%;background:radial-gradient(60% 80% at 50% 30%,#2b333f,#11161c);box-shadow:0 30px 60px -10px rgba(0,0,0,.9),0 0 80px -10px rgba(79,124,255,.35)}
+.cam .collar{z-index:1;position:absolute;left:30px;right:30px;bottom:14px;height:60px;border-radius:0 0 70px 70px/0 0 40px 40px;background:linear-gradient(90deg,#141a21,#2e3743 40%,#151a21);border-top:2px solid rgba(25,195,177,.8);box-shadow:0 -4px 18px -4px rgba(25,195,177,.6)}
+.cam .ball{position:absolute;left:44px;top:0;width:112px;height:112px;border-radius:50%;background:radial-gradient(circle at 35% 28%,#5a6676,#262e39 45%,#0f1318 75%);box-shadow:inset -10px -14px 30px rgba(0,0,0,.6)}
+.cam .lens{position:absolute;left:28px;top:30px;width:56px;height:56px;border-radius:50%;background:radial-gradient(circle at 40% 38%,#9ab4ff 0 6%,#1b2a5c 18%,#060810 45%,#1a1f27 62%,#0a0c10 70%);box-shadow:0 0 0 3px #0a0c10,0 0 0 4px rgba(255,255,255,.08)}
+.cam .lens::before{content:"";position:absolute;inset:-14px;border-radius:50%;background:radial-gradient(circle,#ff5470 0 2.5px,transparent 3px) 50% 0/8px 8px no-repeat,radial-gradient(circle,#ff5470 0 2.5px,transparent 3px) 50% 100%/8px 8px no-repeat,radial-gradient(circle,#ff5470 0 2.5px,transparent 3px) 0 50%/8px 8px no-repeat,radial-gradient(circle,#ff5470 0 2.5px,transparent 3px) 100% 50%/8px 8px no-repeat;filter:drop-shadow(0 0 4px #ff5470);animation:pulse 3s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-10px)}}
+@keyframes pulse{50%{opacity:.45}}
+.final h2{margin-inline:auto}
+.final .sub{margin-inline:auto}
+.final .cta{justify-content:center}
+
+footer{border-top:1px solid var(--line);padding:40px 0 56px;color:var(--mute);font-size:14px}
+footer .cols{display:flex;gap:28px;flex-wrap:wrap;justify-content:space-between;align-items:flex-start}
+footer a{color:var(--dim)}
+footer nav{display:flex;gap:18px;flex-wrap:wrap}
+
+/* lightbox + palette */
+.lightbox{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;padding:28px;background:rgba(3,4,6,.88);backdrop-filter:blur(8px);cursor:zoom-out}
+.lightbox.open{display:flex;animation:fade .25s}
+.lightbox img{max-width:100%;max-height:100%;border-radius:12px;box-shadow:0 30px 100px rgba(0,0,0,.8)}
+@keyframes fade{from{opacity:0}}
+.pal{position:fixed;inset:0;z-index:90;display:none;align-items:flex-start;justify-content:center;padding:14vh 16px 16px;background:rgba(3,4,6,.6);backdrop-filter:blur(6px)}
+.pal.open{display:flex;animation:fade .18s}
+.pal-box{width:min(620px,100%);border-radius:16px;overflow:hidden;background:rgba(18,24,33,.97);border:1px solid var(--line2);box-shadow:0 40px 120px rgba(0,0,0,.8),0 0 0 1px rgba(79,124,255,.15)}
+.pal-in{display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line)}
+.pal-in svg{width:18px;height:18px;color:var(--mute);flex:none}
+.pal-in input{flex:1;background:transparent;border:0;outline:0;color:var(--ink);font:16px var(--sans)}
+.pal-in kbd{font-size:11px;color:var(--mute);border:1px solid var(--line2);border-radius:5px;padding:1px 6px}
+.pal ul{list-style:none;margin:0;padding:8px;max-height:52vh;overflow:auto}
+.pal li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 12px;border-radius:10px;color:var(--dim);cursor:pointer;font-size:15px}
+.pal li small{color:var(--mute);font-size:12.5px}
+.pal li.on{background:rgba(79,124,255,.14);color:var(--ink)}
+.pal li.on small{color:var(--ac2)}
+.pal .empty{padding:18px;color:var(--mute);text-align:center}
+
+/* responsive */
+@media (max-width:1060px){
+  nav.links{display:none}
+  header.top .wrap{justify-content:space-between}
+  .dgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tvs{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:900px){
+  .screens,.pb,.gs,.faq{grid-template-columns:minmax(0,1fr)}
+  .wall,.dls,.steps3,.rsteps{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .faq-h{position:static}
+  .pipe{grid-template-columns:minmax(0,1fr);gap:22px}
+  .rail{top:auto;height:auto;width:2px}
+  .rail.r1{left:33px;right:auto;top:20px;bottom:50%;background:linear-gradient(rgba(79,124,255,.2),rgba(79,124,255,.5))}
+  .rail.r2{left:33px;right:auto;top:50%;bottom:20px;background:linear-gradient(rgba(25,195,177,.5),rgba(25,195,177,.2))}
+  .rail i{left:0!important;width:100%;height:24%;background:linear-gradient(transparent,#fff,transparent)}
+  .rail.r1 i{top:-24%;animation-name:runD}
+  .rail.r2 i{top:100%;animation-name:runU}
+  .stn{display:grid;grid-template-columns:68px minmax(0,1fr);gap:0 18px;text-align:left;align-items:center}
+  .stn .node{margin:0;grid-row:span 3}
+  .stn h3{margin:0;align-self:end}
+  .stn p{align-self:start}
+  .stn .ip{justify-self:start;margin-top:4px}
+  .wires{display:none}
+  .hint{display:none}
+}
+@media (min-width:761px) and (max-height:780px){
+  .hero-copy{padding-top:96px;padding-bottom:64px}
+  h1{font-size:clamp(40px,5.2vw,64px);margin:16px 0 14px}
+  .lead{margin-bottom:22px}
+  .chips{margin-top:16px}
+}
+@keyframes runD{to{top:100%}}
+@keyframes runU{to{top:-24%}}
+@media (max-width:760px){
+  .hero{align-items:start;min-height:0}
+  .hero-copy{padding-top:92px;padding-bottom:min(88vw,360px)}
+  .hero .chips{display:none}
+  .hero .fine{font-size:13px;margin-top:14px}
+  h1{font-size:clamp(36px,10vw,48px);margin-top:18px}
+  .lead{font-size:16px}
+  .osd{top:auto;bottom:22px;left:var(--gut);right:auto}
+  .osd .date{display:none}
+  .call:not(.c0){display:none}
+  .dgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kbtn span,.kbtn kbd{display:none}
+  .kbtn{padding:8px}
+  .kbtn svg{display:block}
+  .seg{grid-template-columns:repeat(2,1fr);display:grid}
+  .seg .knob{display:none}
+  .seg button[aria-selected=true]{background:var(--ac)}
+}
+@media (max-width:600px){
+  .wall,.dls,.steps3,.rsteps{grid-template-columns:minmax(0,1fr)}
+  .cw{min-height:0}
+  .stat{padding:20px 16px}
+  .btn{padding:12px 18px}
+  .call{display:none}
+  .tt{font-size:14px}
+  .tt th,.tt td{padding:12px 14px}
+  .phone{border-radius:20px;padding:5px}
+  .phone img{border-radius:16px}
+  .phone:nth-child(1),.phone:nth-child(3){transform:none}
+  .wall-bar small{display:none}
+  .read b{font-size:22px}
+}
+@media (max-width:420px){
+  .hero .cta .ghost{display:none}
+  .dgrid{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  html.js .rv{opacity:1;transform:none}
+}
+</style>
 </head>
 <body>
-  <header class="nav">
-    <div class="wrap nav-row">
-      <a class="brand" href="#top"><img src="img/icon.png" alt="" width="32" height="32"> MyCCTV</a>
-      <nav class="nav-links" aria-label="Sections">
-        <a href="#features">Features</a>
-        <a href="#screens">Screens</a>
-        <a href="#tvs">TVs</a>
-        <a href="#download">Download</a>
-        <a href="https://github.com/toolsbyjs/My_CCTV_Viewer" class="gh">GitHub</a>
-      </nav>
-    </div>
-  </header>
+<div class="prog" id="prog"></div>
 
-  <main id="top">
-    <section class="hero">
-      <div class="wrap hero-grid">
-        <div class="hero-copy">
-          <p class="eyebrow"><span class="dot"></span> Free and open source</p>
-          <h1>Your cameras, on every screen you own.</h1>
-          <p class="lead">MyCCTV shows live video, recordings and alarms from NVR / DVR recorders and IP cameras on
-            Windows, macOS, Android phones and tablets, and Google TV. One small app, no cloud account, nothing leaves your home network.</p>
-          <div class="cta">
-            <a class="btn primary" id="main-download" href="#download">Download</a>
-            <a class="btn ghost" href="#download">All platforms</a>
-          </div>
-          <p class="fine" id="version-line">H.264 and H.265 cameras · RTSP · Dahua-compatible recorders (CP Plus and others)</p>
+<header class="top" id="top">
+  <div class="wrap">
+    <a class="logo" href="#"><img src="img/icon.png" alt="" width="30" height="30">MyCCTV</a>
+    <nav class="links" id="navlinks" aria-label="Sections">
+      <a href="#features">Features</a>
+      <a href="#screens">Screens</a>
+      <a href="#playback">Playback</a>
+      <a href="#routers">Two routers</a>
+      <a href="#tvs">TVs</a>
+      <a href="#download">Download</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/toolsbyjs/My_CCTV_Viewer">GitHub</a>
+    </nav>
+    <button class="kbtn" id="palBtn" type="button" aria-label="Open the section menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Jump to…</span><kbd>Ctrl K</kbd></button>
+  </div>
+</header>
+
+<main id="main">
+  <!-- HERO -->
+  <div class="hero" id="hero">
+    <canvas id="gl" aria-hidden="true"></canvas>
+    <div class="hero-copy">
+      <div class="in">
+        <a class="ver" href="https://github.com/toolsbyjs/My_CCTV_Viewer/releases/latest"><b id="ver-tag">Latest</b>Free and open source · Apache 2.0</a>
+        <h1>Your cameras, <span class="sheen">on every screen</span> you own.</h1>
+        <p class="lead">MyCCTV shows live video, recordings and alarms from NVR / DVR recorders and IP cameras on Windows, macOS, Android phones and tablets, and Google TV. One small app, no cloud account, nothing leaves your home network.</p>
+        <div class="cta">
+          <a class="btn" id="main-download" href="#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>Download</a>
+          <a class="btn ghost" href="#download">All platforms</a>
         </div>
-        <div class="hero-shot">
-          <img class="shot-desktop" src="img/desktop-home.png" alt="MyCCTV dashboard on a computer: devices online, cameras and recent events" width="1366" height="768">
-          <img class="shot-phone" src="img/phone-playback.png" alt="MyCCTV playback search on a phone" width="412" height="860">
-        </div>
+        <p class="fine" id="version-line">H.264 and H.265 cameras · RTSP · Dahua-compatible recorders (CP Plus and others)</p>
+        <div class="chips"><span class="chip">Windows 10 &amp; 11</span><span class="chip">macOS 11+</span><span class="chip">Android 7+</span><span class="chip">Google TV &amp; Android TV</span></div>
       </div>
-    </section>
+    </div>
+    <div class="osd" aria-hidden="true"><span class="rec"><i></i>LIVE</span><span>CH 01</span><span class="date" id="osdDate"></span><span id="osdTime">--:--:--</span><span class="mode" id="osdMode">DAY</span></div>
+    <div class="call c0" id="c0"><i class="ln"></i><i class="dot"></i><div class="lb"><b id="irLine">Night mode</b><span id="irSub">from your device's clock · click the camera</span></div></div>
+    <div class="call c1 a" id="c1"><i class="ln"></i><i class="dot"></i><div class="lb"><b>Motion zone</b>detections arrive as they happen</div></div>
+    <div class="call c2 t d" id="c2"><i class="ln"></i><i class="dot"></i><div class="lb"><b>PTZ: follows your pointer</b>pan, tilt, zoom and presets</div></div>
+    <div class="hint"><i></i>Live 3D (simulated camera): move to aim it, click it to switch night mode</div>
+  </div>
 
-    <section id="features" class="section">
-      <div class="wrap">
+  <!-- STATS -->
+  <div class="wrap">
+    <div class="stats rv">
+      <div class="stat"><b data-count="64">64</b><span>windows at once in live view</span></div>
+      <div class="stat"><b data-count="12">12</b><span>window layouts, plus tours</span></div>
+      <div class="stat"><b><span data-count="8">8</span><small>×</small></b><span>digital zoom in any window</span></div>
+      <div class="stat"><b data-count="0">0</b><span>cloud accounts needed</span></div>
+    </div>
+  </div>
+
+  <!-- FEATURES: a video wall -->
+  <section id="features">
+    <div class="wrap">
+      <div class="rv">
+        <div class="kick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>Features</div>
         <h2>Everything you open the recorder's own app for</h2>
-        <p class="section-lead">Built for home and small-shop setups: one recorder or several, cameras on a second router, a TV in the living room.</p>
-        <div class="features">
-          <article class="card">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>
-            <h3>Live view, 1 to 64 windows</h3>
-            <p>Twelve layouts, tours, digital zoom up to 8× and camera control (PTZ) with presets. Sharp or light stream picked for you.</p>
-          </article>
-          <article class="card">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></svg>
-            <h3>Playback to the second</h3>
-            <p>A zoomable 24-hour timeline, 1/8× to 8× speed, clips and pictures. Falls back to the recorder's own files when it refuses standard playback.</p>
-          </article>
-          <article class="card">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
-            <h3>Motion and alarms</h3>
-            <p>Motion, alarm inputs, video loss and smart detections arrive as they happen, with a Watch button to jump to the camera.</p>
-          </article>
-          <article class="card">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>
-            <h3>The device's own settings</h3>
-            <p>Video quality, picture, detection, recording, time and network, plus every other setting the device offers, searchable.</p>
-          </article>
-          <article class="card">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9a15 15 0 0 1 20 0"/><path d="M5.5 12.5a10 10 0 0 1 13 0"/><path d="M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19" r="1"/></svg>
-            <h3>Cameras on another router</h3>
-            <p>Reach a recorder through a second Wi-Fi adapter or cable while the computer keeps its main internet connection, even with the same addresses on both.</p>
-          </article>
-          <article class="card">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-            <h3>Made for the remote too</h3>
-            <p>Mouse, touch or TV remote. The layout adapts to phones, tablets, desktops and TVs, and browser-only TVs get a web app.</p>
-          </article>
-        </div>
+        <p class="sub">Built for home and small-shop setups: one recorder or several, cameras on a second router, a TV in the living room.</p>
       </div>
-    </section>
-
-    <section id="screens" class="section alt">
-      <div class="wrap">
-        <h2>A calm, dark interface</h2>
-        <p class="section-lead">The same app on a 27-inch monitor and a phone. These pictures use a demo device list.</p>
-        <div class="tabs" role="tablist" aria-label="Screens">
-          <button role="tab" aria-selected="true" data-shot="desktop-live">Live</button>
-          <button role="tab" aria-selected="false" data-shot="desktop-playback">Playback</button>
-          <button role="tab" aria-selected="false" data-shot="desktop-devices">Devices</button>
-          <button role="tab" aria-selected="false" data-shot="desktop-home">Dashboard</button>
-        </div>
-        <figure class="gallery">
-          <img id="gallery-img" src="img/desktop-live.png" alt="Live view with four windows and the camera list" width="1366" height="768">
-        </figure>
-        <div class="phones">
-          <img src="img/phone-home.png" alt="Dashboard on a phone" width="412" height="860" loading="lazy">
-          <img src="img/phone-live.png" alt="Live view on a phone" width="412" height="860" loading="lazy">
-          <img src="img/phone-playback.png" alt="Playback on a phone" width="412" height="860" loading="lazy">
-        </div>
+      <div class="wall rv" id="wall">
+        <article class="cw"><div class="tag"><span>CH 01 · LIVE</span><span class="clk">--:--:--</span></div>
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></div>
+          <h3>Live view, 1 to 64 windows</h3><p>Twelve layouts, tours, digital zoom up to 8× and camera control (PTZ) with presets. Sharp or light stream picked for you.</p><span class="st"><i></i>LIVE</span></article>
+        <article class="cw"><div class="tag"><span>CH 02 · PLAYBACK</span><span class="clk">--:--:--</span></div>
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></svg></div>
+          <h3>Playback to the second</h3><p>A zoomable 24-hour timeline, 1/8× to 8× speed, clips and pictures. Falls back to the recorder's own files when it refuses standard playback.</p><span class="st" style="--c:var(--ac)"><i></i>PLAYBACK</span></article>
+        <article class="cw"><div class="tag"><span>CH 03 · EVENTS</span><span class="clk">--:--:--</span></div>
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></div>
+          <h3>Motion and alarms</h3><p>Motion, alarm inputs, video loss and smart detections arrive as they happen, with a Watch button to jump to the camera.</p><span class="st" style="--c:var(--warn)"><i></i>MOTION</span></article>
+        <article class="cw"><div class="tag"><span>CH 04 · SETTINGS</span><span class="clk">--:--:--</span></div>
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></div>
+          <h3>The device's own settings</h3><p>Video quality, picture, detection, recording, time and network, plus every other setting the device offers, searchable.</p><span class="st" style="--c:var(--mute)"><i></i>CONFIG</span></article>
+        <article class="cw"><div class="tag"><span>CH 05 · NETWORK</span><span class="clk">--:--:--</span></div>
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 9a15 15 0 0 1 20 0"/><path d="M5.5 12.5a10 10 0 0 1 13 0"/><path d="M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19" r="1"/></svg></div>
+          <h3>Cameras on another router</h3><p>Reach a recorder through a second Wi-Fi adapter or cable while the computer keeps its main internet connection, even with the same addresses on both.</p><span class="st"><i></i>LINKED</span></article>
+        <article class="cw"><div class="tag"><span>CH 06 · TV</span><span class="clk">--:--:--</span></div>
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+          <h3>Made for the remote too</h3><p>Mouse, touch or TV remote. The layout adapts to phones, tablets, desktops and TVs, and browser-only TVs get a web app.</p><span class="st"><i></i>LIVE</span></article>
       </div>
-    </section>
-
-    <section id="download" class="section">
-      <div class="wrap">
-        <h2>Download</h2>
-        <p class="section-lead" id="release-line">The newest release from GitHub.</p>
-        <div class="downloads">
-          <article class="dl" data-kind="windows">
-            <h3>Windows</h3>
-            <p>Windows 10 and 11, 64-bit. One program, no installer: copy it anywhere and run it.</p>
-            <a class="btn primary" href="https://github.com/toolsbyjs/My_CCTV_Viewer/releases/latest">Download .exe</a>
-            <span class="meta"></span>
-          </article>
-          <article class="dl" data-kind="android">
-            <h3>Android and Google TV</h3>
-            <p>Android 7 or newer: phones, tablets, Android TV, Google TV and Fire TV. 64-bit and 32-bit devices.</p>
-            <a class="btn primary" href="https://github.com/toolsbyjs/My_CCTV_Viewer/releases/latest">Download .apk</a>
-            <span class="meta"></span>
-          </article>
-          <article class="dl" data-kind="macos">
-            <h3>macOS</h3>
-            <p>macOS 11 or newer, Apple silicon and Intel. First start: right-click the app and choose Open.</p>
-            <a class="btn primary" href="https://github.com/toolsbyjs/My_CCTV_Viewer/releases/latest">Download .dmg</a>
-            <span class="meta"></span>
-          </article>
-        </div>
-        <p class="fine center"><a href="https://github.com/toolsbyjs/My_CCTV_Viewer/releases">All releases and checksums</a> ·
-          <a href="https://github.com/toolsbyjs/My_CCTV_Viewer/blob/main/CHANGELOG.md">What's new</a></p>
-      </div>
-    </section>
-
-    <section id="tvs" class="section alt">
-      <div class="wrap">
-        <h2>Which TVs</h2>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>TV or stick</th><th>How</th></tr></thead>
-            <tbody>
-              <tr><td><strong>Google TV</strong><br><span>Chromecast with Google TV, Google TV Streamer, Sony, TCL, Hisense Google TV</span></td><td>Install the APK; MyCCTV appears in the apps list.</td></tr>
-              <tr><td><strong>Android TV</strong><br><span>Boxes and TVs with Android 7 or newer</span></td><td>Install the APK.</td></tr>
-              <tr><td><strong>Amazon Fire TV</strong><br><span>Fire OS 6, 7 or 8 (most models from 2018 on)</span></td><td>Sideload the APK with Downloader or adb. Not yet tried on a real Fire TV.</td></tr>
-              <tr><td><strong>Hisense VIDAA</strong>, LG webOS, Samsung Tizen<br><span>TVs that only have a browser</span></td><td>Turn on <em>TV sharing</em> in MyCCTV on a computer or Android box, then open the address it shows in the TV's browser.</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="wrap">
-        <h2>Up and running in a minute</h2>
-        <ol class="steps">
-          <li><strong>Add your recorder.</strong> Devices → Add device, or Scan network to find it. Type its address, user name and password.</li>
-          <li><strong>MyCCTV reads the rest.</strong> Model, serial number, cameras and the camera behind each recorder channel.</li>
-          <li><strong>Watch.</strong> Open Live and double-click a camera, or press Watch on a device to open all of them.</li>
-        </ol>
-        <p class="fine center">The device needs standard video streaming (RTSP, usually on by default).
-          Stuck? See <a href="https://github.com/toolsbyjs/My_CCTV_Viewer/blob/main/TROUBLESHOOTING.md">Troubleshooting</a>.</p>
-      </div>
-    </section>
-  </main>
-
-  <footer class="footer">
-    <div class="wrap footer-row">
-      <span>MyCCTV · Apache License 2.0</span>
-      <span><a href="https://github.com/toolsbyjs/My_CCTV_Viewer">Source</a> ·
-        <a href="https://github.com/toolsbyjs/My_CCTV_Viewer/issues">Report a problem</a> ·
-        <a href="https://github.com/toolsbyjs/My_CCTV_Viewer/blob/main/DEV_GUIDE.md">Developer guide</a></span>
+      <div class="wall-bar rv" aria-label="Wall layout"><span><button type="button" data-cols="1" aria-pressed="false">1</button><button type="button" data-cols="2" aria-pressed="false">4</button><button type="button" data-cols="3" aria-pressed="true">6</button><small>Layout, like the app's floating bar</small></span></div>
     </div>
-  </footer>
-  <script src="app.js"></script>
+  </section>
+
+  <!-- SCREENS -->
+  <section id="screens">
+    <div class="wrap">
+      <div class="screens">
+        <div class="rv">
+          <div class="kick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Screens</div>
+          <h2>A calm, dark interface</h2>
+          <p class="sub" style="margin-bottom:26px">The same app on a 27-inch monitor and a phone. These pictures use a demo device list.</p>
+          <div class="seg" id="seg" role="tablist" aria-label="Screens">
+            <i class="knob"></i>
+            <button type="button" role="tab" aria-selected="true" data-i="0">Live</button>
+            <button type="button" role="tab" aria-selected="false" data-i="1">Playback</button>
+            <button type="button" role="tab" aria-selected="false" data-i="2">Devices</button>
+            <button type="button" role="tab" aria-selected="false" data-i="3">Dashboard</button>
+          </div>
+          <div class="scr-d on" data-i="0"><h3>Live</h3><p>Pick a layout from 1 to 64 windows, double-click a window to make it big, hover it for instant replay, a picture or recording. Fold the menu and camera list away for more video.</p></div>
+          <div class="scr-d" data-i="1"><h3>Playback</h3><p>Pick a day, a recording type and up to 36 cameras, press Search recordings, then click the timeline to play from that moment.</p></div>
+          <div class="scr-d" data-i="2"><h3>Devices</h3><p>Each card shows status, model and serial. Watch opens all cameras, Edit changes how MyCCTV connects, Settings opens the device's own settings. Import / Export moves the list between computers, phones and TVs.</p></div>
+          <div class="scr-d" data-i="3"><h3>Dashboard</h3><p>Devices online, cameras, events today and what is recording now, with your cameras and recent events one click away.</p></div>
+        </div>
+        <div class="mon rv" id="mon">
+          <div class="mon-tilt" id="monTilt">
+            <div class="mon-frame">
+              <div class="mon-screen" id="monScreen">
+                <img class="on" src="img/desktop-live.png" alt="Live view with four windows and the camera list" width="1366" height="768" data-zoom>
+                <img src="img/desktop-playback.png" alt="Playback with the 24-hour timeline and speed buttons" width="1366" height="768" loading="lazy" data-zoom>
+                <img src="img/desktop-devices.png" alt="Device cards with status, model, Watch, Edit and Settings" width="1366" height="768" loading="lazy" data-zoom>
+                <img src="img/desktop-home.png" alt="Dashboard with devices online, cameras and recent events" width="1366" height="768" loading="lazy" data-zoom>
+                <span class="glare"></span>
+              </div>
+            </div>
+          </div>
+          <div class="mon-floor"></div>
+        </div>
+      </div>
+      <div class="phones rv">
+        <figure class="phone"><img src="img/phone-home.png" alt="Dashboard on a phone" width="412" height="860" loading="lazy" data-zoom><figcaption>Dashboard</figcaption></figure>
+        <figure class="phone"><img src="img/phone-live.png" alt="Live view on a phone" width="412" height="860" loading="lazy" data-zoom><figcaption>Live</figcaption></figure>
+        <figure class="phone"><img src="img/phone-playback.png" alt="Playback on a phone" width="412" height="860" loading="lazy" data-zoom><figcaption>Playback</figcaption></figure>
+      </div>
+      <p class="scap">Phones get tabs at the bottom, video on top with the camera list below. Click any picture to enlarge it.</p>
+    </div>
+  </section>
+
+  <!-- PLAYBACK -->
+  <section id="playback">
+    <div class="wrap pb">
+      <div class="pb-copy rv">
+        <div class="kick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></svg>Playback</div>
+        <h2>Find the exact second</h2>
+        <p class="sub" style="margin-bottom:26px">Try the timeline: drag along the day, zoom in, change speed. It works like the one in the app.</p>
+        <ul>
+          <li>Zoom the timeline with − / +, the Day / 6 h / 1 h / 10 min / 2 min buttons, the mouse wheel or pinch; drag it or use ◀ ▶ to move along the day.</li>
+          <li>Speeds from 1/8× to 8×; save a clip or take a picture.</li>
+          <li>Playback starts within about a second at the moment you chose.</li>
+          <li>If a recorder refuses standard playback, MyCCTV plays its recording files directly over its web page.</li>
+        </ul>
+      </div>
+      <div class="pb-ui glass rv" id="pb">
+        <div class="vgrid" aria-hidden="true">
+          <div class="vw sel"><i class="noise"></i><span class="t">FRONT GATE</span><span class="tm">--:--:--</span><span class="ty"><i></i><b>—</b></span></div>
+          <div class="vw"><i class="noise"></i><span class="t">DRIVEWAY</span><span class="tm">--:--:--</span><span class="ty"><i></i><b>—</b></span></div>
+          <div class="vw"><i class="noise"></i><span class="t">BACK YARD</span><span class="tm">--:--:--</span><span class="ty"><i></i><b>—</b></span></div>
+          <div class="vw"><i class="noise"></i><span class="t">GARAGE</span><span class="tm">--:--:--</span><span class="ty"><i></i><b>—</b></span></div>
+        </div>
+        <div class="pbar" id="speeds" aria-label="Speed">
+          <button type="button" class="play" id="pbPlay" aria-label="Play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg></button>
+          <button type="button" data-s=".125">1/8×</button><button type="button" data-s=".25">1/4×</button><button type="button" data-s=".5">1/2×</button><button type="button" data-s="1" aria-pressed="true">1×</button><button type="button" data-s="2">2×</button><button type="button" data-s="4">4×</button><button type="button" data-s="8">8×</button>
+        </div>
+        <div class="pbar" id="zooms" aria-label="Timeline zoom">
+          <span class="lbl">Timeline</span>
+          <button type="button" data-z="-1" aria-label="Zoom out">−</button><button type="button" data-z="+1" aria-label="Zoom in">+</button>
+          <button type="button" data-span="86400" aria-pressed="true">Day</button><button type="button" data-span="21600">6 h</button><button type="button" data-span="3600">1 h</button><button type="button" data-span="600">10 min</button><button type="button" data-span="120">2 min</button>
+          <button type="button" data-mv="-1" aria-label="Earlier">◀</button><button type="button" data-mv="1" aria-label="Later">▶</button>
+        </div>
+        <div class="track" id="track" role="slider" tabindex="0" aria-label="Time of day" aria-valuemin="0" aria-valuemax="86399" aria-valuenow="0" aria-valuetext="00:00:00">
+          <div class="lane" id="lane"></div><div class="ticks" id="ticks"></div><div class="cur" id="cur"></div>
+        </div>
+        <div class="read"><div><b id="pbTime">14:32:07</b> <span id="pbRange">00:00:00 – 23:59:59</span></div><em id="pbType">Continuous</em></div>
+        <div class="read"><div class="legend"><span><i style="--c:var(--live)"></i>Continuous</span><span><i style="--c:var(--danger)"></i>Alarm</span><span><i style="--c:var(--warn)"></i>Motion</span></div><p class="demo">Demo: made-up recordings, no video.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TWO ROUTERS -->
+  <section id="routers">
+    <div class="wrap">
+      <div class="rv">
+        <div class="kick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9a15 15 0 0 1 20 0"/><path d="M5.5 12.5a10 10 0 0 1 13 0"/><path d="M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19" r="1"/></svg>Cameras on another router</div>
+        <h2>Two routers at home, one app in the middle</h2>
+        <p class="sub">If your recorder and cameras are on a different router than the one you use for the internet, MyCCTV reaches them through a second connection while everything else stays on your main one. Even when both routers use the same addresses.</p>
+      </div>
+      <div class="pipe rv">
+        <div class="rail r1"><i></i></div><div class="rail r2"><i></i></div>
+        <div class="stn"><div class="node" style="--c:var(--ac2)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h13l3 4-3 3H3z"/><path d="M8 13v4H4M19 9.5l2-1"/><circle cx="13" cy="9.5" r="1.2"/></svg></div><h3>Recorder and cameras</h3><p>Video, playback, settings and events.</p><span class="ip">192.168.1.108</span></div>
+        <div class="stn"><div class="node" style="--c:var(--ac2)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 13V9M17 13V9M7 16.5h.01M11 16.5h.01"/><path d="M5 7a10 10 0 0 1 14 0"/></svg></div><h3>Cameras' router</h3><p>Reached by cable or a USB Wi-Fi adapter.</p><span class="ip">192.168.1.x</span></div>
+        <div class="stn me"><div class="node"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><circle cx="18.5" cy="5" r="1.4" fill="currentColor"/></svg></div><h3>MyCCTV</h3><p>Each device uses the connection you chose.</p><span class="ip">two connections</span></div>
+        <div class="stn"><div class="node" style="--c:var(--live)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 13V9M17 13V9M7 16.5h.01M11 16.5h.01"/><path d="M5 7a10 10 0 0 1 14 0"/></svg></div><h3>Main router</h3><p>Keeps the internet for everything else.</p><span class="ip">192.168.1.x</span></div>
+        <div class="stn"><div class="node" style="--c:var(--live)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg></div><h3>Internet</h3><p>Browsing, updates, everything else.</p><span class="ip">unchanged</span></div>
+      </div>
+      <div class="wires rv"><div class="w1"><b>Second connection</b><span>live view, playback, settings and the cameras behind the recorder</span></div><div class="w2"><b>Main connection</b><span>"Keep internet on main" on Windows</span></div></div>
+      <ol class="rsteps">
+        <li class="glass rv"><b>Give it a second connection</b>Computer: a network cable from the cameras' router, or a small USB Wi-Fi adapter. MyCCTV can join that router for you (Settings › Networks › Join another router). Phone: join the cameras' Wi-Fi and keep mobile data on.</li>
+        <li class="glass rv"><b>Keep internet on main</b>On Windows, press Keep internet on main next to the second connection (Windows asks for permission once), so the computer keeps using the main router for the internet.</li>
+        <li class="glass rv"><b>Pick it per device</b>In Devices › Edit, set Network connection to the second connection. Scan network can also search on it, and the same address behind two routers can be added as two devices.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- TVs -->
+  <section id="tvs">
+    <div class="wrap">
+      <div class="rv">
+        <div class="kick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>TVs</div>
+        <h2>Which TVs</h2>
+        <p class="sub">Android-based TVs install the app. TVs that only have a browser get a TV web app, shared from MyCCTV on a computer or Android box.</p>
+      </div>
+      <div class="tvs">
+        <div class="rv">
+          <div class="tw glass">
+            <table class="tt">
+              <thead><tr><th>TV or stick</th><th>How</th></tr></thead>
+              <tbody>
+                <tr><td><strong>Google TV</strong><span>Chromecast with Google TV, Google TV Streamer, Sony, TCL, Hisense Google TV</span></td><td>Install the APK; MyCCTV appears in the apps list.</td></tr>
+                <tr><td><strong>Android TV</strong><span>Boxes and TVs with Android 7 or newer</span></td><td>Install the APK.</td></tr>
+                <tr><td><strong>Amazon Fire TV</strong><span>Fire OS 6, 7 or 8 (most models from 2018 on)</span></td><td>Sideload the APK with Downloader or adb. Not yet tried on a real Fire TV.</td></tr>
+                <tr><td><strong>Hisense VIDAA</strong>, LG webOS, Samsung Tizen<span>TVs that only have a browser</span></td><td>Turn on <em>TV sharing</em> in MyCCTV on a computer or Android box, then open the address it shows in the TV's browser.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="flow glass"><b>Cameras / recorder</b><i>→</i><b>MyCCTV</b> on a PC or Android box, TV sharing on<i>→</i><b>TV browser</b> · home network only, with an access code. <a href="https://github.com/toolsbyjs/My_CCTV_Viewer/blob/main/vidaa/README.md">How to set it up</a></div>
+        </div>
+        <div class="remote glass rv">
+          <h3>Remote, keyboard or touch</h3>
+          <p>On TVs, turn on Settings › <i>Arrow keys move between buttons</i> (on by default on Android). Press the keys here: they light up.</p>
+          <div class="dpad">
+            <span></span><span class="key" data-k="ArrowUp" aria-label="Up">↑</span><span></span>
+            <span class="key" data-k="ArrowLeft" aria-label="Left">←</span><span class="key ok" data-k="Enter">OK</span><span class="key" data-k="ArrowRight" aria-label="Right">→</span>
+            <span></span><span class="key" data-k="ArrowDown" aria-label="Down">↓</span><span></span>
+          </div>
+          <div class="krow">
+            <div class="kc">Arrows move, OK presses<span class="ks"><span class="key" data-k="Enter">OK</span></span></div>
+            <div class="kc">Zoom in, out, back to 1×<span class="ks"><span class="key" data-k="+">+</span><span class="key" data-k="-">−</span><span class="key" data-k="0">0</span></span></div>
+            <div class="kc">Full screen<span class="ks"><span class="key" data-k="F11">F11</span></span></div>
+            <div class="kc">Back from a big window<span class="ks"><span class="key" data-k="Escape">Esc</span></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DOWNLOAD -->
+  <section id="download">
+    <div class="wrap">
+      <div class="rv">
+        <div class="kick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>Download</div>
+        <h2>Download</h2>
+        <p class="sub" id="release-line">The newest release from GitHub.</p>
+      </div>
+      <div class="dls">
+        <article class="dl glass rv" data-kind="windows">
+          <span class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+          <h3>Windows</h3>
+          <p>Windows 10 and 11, 64-bit. One program, no installer: copy it anywhere and run it.</p>
+          <a class="btn" href="https://github.com/toolsbyjs/My_CCTV_Viewer/releases/latest">Download .exe</a>
+          <span class="meta"></span>
+        </article>
+        <article class="dl glass rv" data-kind="android">
+          <span class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></span>
+          <h3>Android and Google TV</h3>
+          <p>Android 7 or newer: phones, tablets, Android TV, Google TV and Fire TV. 64-bit and 32-bit devices.</p>
+          <a class="btn" href="https://github.com/toolsbyjs/My_CCTV_Viewer/releases/latest">Download .apk</a>
+          <span class="meta"></span>
+        </article>
+        <article class="dl glass rv" data-kind="macos">
+          <span class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="11" rx="2"/><path d="M2 19h20l-2-4H4z"/></svg></span>
+          <h3>macOS</h3>
+          <p>macOS 11 or newer, Apple silicon and Intel. First start: right-click the app and choose Open.</p>
+          <a class="btn" href="https://github.com/toolsbyjs/My_CCTV_Viewer/releases/latest">Download .dmg</a>
+          <span class="meta"></span>
+        </article>
+      </div>
+      <p class="rel"><a href="https://github.com/toolsbyjs/My_CCTV_Viewer/releases">All releases and checksums</a> · <a href="https://github.com/toolsbyjs/My_CCTV_Viewer/blob/main/CHANGELOG.md">What's new</a></p>
+      <div class="gs">
+        <div class="term rv">
+          <div class="term-bar"><span class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 7l5 5-5 5M12 17h7"/></svg>Terminal</span><span class="sp"></span><button class="copy" id="copyBtn" type="button">Copy</button></div>
+<pre id="termPre"><span class="cm"># Android or Google TV, from a computer on the same network</span>
+<span class="pr">&gt;</span> adb connect &lt;TV-IP&gt;
+<span class="pr">&gt;</span> adb install -r MyCCTV-&lt;version&gt;-android-googletv.apk
+<span class="ok">Success</span>
+<span class="cm"># MyCCTV now appears in the TV's apps list</span></pre>
+        </div>
+        <div class="inst glass rv">
+          <h3>Install on Google TV without a computer</h3>
+          <ol>
+            <li>Settings › System › About: click <i>Android TV OS build</i> 7 times to become a developer.</li>
+            <li>Settings › Apps › Security &amp; restrictions: allow your file manager to install unknown apps.</li>
+            <li>Copy the <code>.apk</code> with a USB stick or a file-sharing app and open it.</li>
+          </ol>
+          <p>Fire TV: type <code>http://&lt;PC address&gt;:8090/apk</code> in Downloader while MyCCTV on the PC has TV sharing on. Mac: when macOS asks to let MyCCTV find devices on your local network, choose Allow.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FIRST STEPS -->
+  <section id="start">
+    <div class="wrap">
+      <div class="rv">
+        <div class="kick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l5 5L20 7"/></svg>First steps</div>
+        <h2 style="margin-bottom:36px">Up and running in a minute</h2>
+      </div>
+      <ol class="steps3">
+        <li class="glass rv"><b>Add your recorder.</b>Devices › Add device, or Scan network to find it. Type its address (for example <code>192.168.1.108</code>), user name and password.</li>
+        <li class="glass rv"><b>MyCCTV reads the rest.</b>Model, serial number, cameras and the camera behind each recorder channel.</li>
+        <li class="glass rv"><b>Watch.</b>Open Live and double-click a camera, or press Watch on a device to open all of them.</li>
+      </ol>
+      <p class="note rv">The device needs standard video streaming (RTSP, usually on by default). Stuck? See <a href="https://github.com/toolsbyjs/My_CCTV_Viewer/blob/main/TROUBLESHOOTING.md">Troubleshooting</a>.</p>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq">
+    <div class="wrap faq">
+      <div class="faq-h rv">
+        <div class="kick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 015 .5c0 1.5-2.5 2-2.5 3.5M12 17h.01"/></svg>Questions</div>
+        <h2>Good to know</h2>
+        <p class="sub">More in <a href="https://github.com/toolsbyjs/My_CCTV_Viewer/blob/main/TROUBLESHOOTING.md">Troubleshooting</a> and the <a href="https://github.com/toolsbyjs/My_CCTV_Viewer/blob/main/README.md">README</a>.</p>
+      </div>
+      <div class="rv">
+        <details><summary>Is it free? Do I need an account?<i></i></summary><p>Yes, it's free and open source under the Apache License 2.0. There is no cloud account: MyCCTV talks to your recorders and cameras directly on your home network.</p></details>
+        <details><summary>Which cameras and recorders work?<i></i></summary><p>Devices with standard video streaming (RTSP, usually on by default) and video in H.264 or H.265. Device settings, events and playback from recorder files are made for Dahua-compatible recorders (CP Plus and others).</p></details>
+        <details><summary>A window says "Device is not reachable"<i></i></summary><p>Nothing answers at that address and video port. Check the address and the Video port (usually 554) under Devices › Edit, and that the device is on the same network, or set its network connection if it's on a second router.</p></details>
+        <details><summary>The device refused the video connection<i></i></summary><p>Its RTSP video service is off or limits connections. Turn on RTSP in the device's web page (Network › Connection › RTSP). For recorders, MyCCTV tries the camera behind the channel and, for playback, the recorder's own files.</p></details>
+        <details><summary>A camera sends MJPEG or another format<i></i></summary><p>Set the stream to H.264 or H.265 in Devices › Settings › Video quality.</p></details>
+        <details><summary>Does it slow my computer down?<i></i></summary><p>Live view and playback only use the network and processor while you can see them. They pause on other pages, behind an enlarged window, behind the lock screen and while the app is minimized, then carry on where they were. A window that is recording keeps recording.</p></details>
+        <details><summary>Where are pictures and clips kept?<i></i></summary><p>On Windows in <code>Pictures\MyCCTV</code> (the folder can be changed in Settings); on a Mac in <code>~/Pictures/MyCCTV</code>. Clips are raw <code>.h264</code> / <code>.h265</code> video and open in VLC.</p></details>
+        <details><summary>Can I move my device list to a phone or TV?<i></i></summary><p>Yes. Devices › Import / Export moves the device list, with passwords, between computers, phones and TVs.</p></details>
+        <details><summary>Why does macOS warn the first time?<i></i></summary><p>The app isn't signed with an Apple developer certificate yet. Right-click MyCCTV and choose Open the first time, and allow it to find devices on your local network, otherwise it can't reach your cameras.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- DOCS -->
+  <section id="docs">
+    <div class="wrap">
+      <div class="rv">
+        <div class="kick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>Documentation</div>
+        <h2>Everything is written down</h2>
+        <p class="sub">All documentation lives in the <a href="https://github.com/toolsbyjs/My_CCTV_Viewer">GitHub repository</a>.</p>
+      </div>
+      <div class="dgrid rv">
+        <a class="doc" href="https://github.com/toolsbyjs/My_CCTV_Viewer/blob/main/README.md"><h3>README</h3><p>Install, first steps and every screen.</p></a>
+        <a class="doc" href="https://github.com/toolsbyjs/My_CCTV_Viewer/blob/main/TROUBLESHOOTING.md"><h3>Troubleshooting</h3><p>No video, wrong password, check tools.</p></a>
+        <a class="doc" href="https://github.com/toolsbyjs/My_CCTV_Viewer/blob/main/vidaa/README.md"><h3>TV web app</h3><p>TV sharing for browser-only TVs.</p></a>
+        <a class="doc" href="https://github.com/toolsbyjs/My_CCTV_Viewer/blob/main/DEV_GUIDE.md"><h3>Developer guide</h3><p>How the code is organised and built.</p></a>
+        <a class="doc" href="https://github.com/toolsbyjs/My_CCTV_Viewer/blob/main/CHANGELOG.md"><h3>Changelog</h3><p>What changed in each version.</p></a>
+        <a class="doc" href="https://github.com/toolsbyjs/My_CCTV_Viewer/releases"><h3>Releases</h3><p>All downloads and checksums.</p></a>
+        <a class="doc" href="https://github.com/toolsbyjs/My_CCTV_Viewer/issues"><h3>Report a problem</h3><p>Open an issue on GitHub.</p></a>
+        <a class="doc" href="https://github.com/toolsbyjs/My_CCTV_Viewer/blob/main/LICENSE"><h3>Licence</h3><p>Apache License 2.0.</p></a>
+      </div>
+    </div>
+  </section>
+
+  <!-- FINAL CTA -->
+  <section class="final">
+    <div class="wrap rv">
+      <div class="cam" aria-hidden="true"><i class="base"></i><i class="collar"></i><span class="ball"><i class="lens"></i></span></div>
+      <h2>Your cameras, on every screen you own</h2>
+      <p class="sub">One small app for Windows, macOS, Android and Google TV. No cloud account, free and open source.</p>
+      <div class="cta">
+        <a class="btn" href="#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>Download</a>
+        <a class="btn ghost" href="https://github.com/toolsbyjs/My_CCTV_Viewer">Source on GitHub</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap cols">
+    <div><b style="color:var(--ink)">MyCCTV</b> · Apache License 2.0<br>Live view, playback and alarms for recorders and IP cameras.</div>
+    <nav aria-label="Project links"><a href="https://github.com/toolsbyjs/My_CCTV_Viewer">Source</a><a href="https://github.com/toolsbyjs/My_CCTV_Viewer/releases">Releases</a><a href="https://github.com/toolsbyjs/My_CCTV_Viewer/issues">Report a problem</a><a href="https://github.com/toolsbyjs/My_CCTV_Viewer/blob/main/DEV_GUIDE.md">Developer guide</a></nav>
+    <div>Device and TV names are trademarks of their owners.<br>MyCCTV is independent and not affiliated with them.</div>
+  </div>
+</footer>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-label="Enlarged picture"><img alt=""></div>
+
+<div class="pal" id="pal" role="dialog" aria-modal="true" aria-label="Section menu">
+  <div class="pal-box">
+    <div class="pal-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="palIn" type="text" placeholder="Search sections and actions…" autocomplete="off" spellcheck="false" aria-label="Search"><kbd>Esc</kbd></div>
+    <ul id="palList" role="listbox"></ul>
+  </div>
+</div>
+
+<script id="fs" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+out vec4 o;
+uniform vec2 R;uniform float T;uniform vec3 CAM;uniform vec2 SH;uniform float FL;
+uniform mat3 BR;uniform vec3 LD;uniform vec3 PL;uniform float IR;
+const vec3 C=vec3(0.,.62,0.);
+const vec3 BMIN=vec3(-.98,0.,-.98),BMAX=vec3(.98,1.235,.98);
+float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float sdCylY(vec3 p,float r,float h){vec2 d=vec2(length(p.xz)-r,abs(p.y)-h);return min(max(d.x,d.y),0.)+length(max(d,0.));}
+float sdCylZ(vec3 p,float r,float z0,float z1){vec2 d=vec2(length(p.xy)-r,abs(p.z-(z0+z1)*.5)-(z1-z0)*.5);return min(max(d.x,d.y),0.)+length(max(d,0.));}
+vec3 ledLocal(vec3 q){float a=atan(q.y,q.x);float s=6.28318/8.;a=mod(a+s*.5,s)-s*.5;float r=length(q.xy);return vec3(r*cos(a)-.272,r*sin(a),q.z-.458);}
+vec2 map(vec3 p){
+  // base puck
+  vec2 r=vec2(sdCylY(p-vec3(0.,.055,0.),.92,.025)-.03,1.);
+  // collar ring
+  vec2 cd=vec2(abs(length(p.xz)-.72)-.045,abs(p.y-.3)-.18);float col=min(max(cd.x,cd.y),0.)+length(max(cd,0.))-.02;
+  if(col<r.x)r=vec2(col,1.5);
+  // eyeball, in its own rotated frame
+  vec3 q=BR*(p-C);
+  float ball=max(length(q)-.6,q.z-.462);
+  if(ball<r.x)r=vec2(ball,2.);
+  float bar=max(sdCylZ(q,.165,.36,.555)-.006,-sdCylZ(q,.128,.5,.6));
+  if(bar<r.x)r=vec2(bar,3.);
+  float gl=length(q-vec3(0.,0.,.43))-.112;
+  if(gl<r.x)r=vec2(gl,4.);
+  if(q.z>.3){float led=length(ledLocal(q))-.03;if(led<r.x)r=vec2(led,5.);}
+  return r;}
+vec2 box(vec3 ro,vec3 rd){vec3 iv=1./rd;vec3 t0=(BMIN-ro)*iv,t1=(BMAX-ro)*iv;vec3 a=min(t0,t1),b=max(t0,t1);return vec2(max(max(a.x,a.y),a.z),min(min(b.x,b.y),b.z));}
+vec3 nrm(vec3 p){vec2 e=vec2(.0007,-.0007);return normalize(e.xyy*map(p+e.xyy).x+e.yyx*map(p+e.yyx).x+e.yxy*map(p+e.yxy).x+e.xxx*map(p+e.xxx).x);}
+float shadow(vec3 ro,vec3 rd){vec2 b=box(ro,rd);if(b.x>b.y||b.y<0.)return 1.;float res=1.,t=max(b.x,.004);
+  for(int i=0;i<40;i++){float h=map(ro+rd*t).x;res=min(res,10.*h/t);t+=clamp(h,.01,.15);if(res<.003||t>b.y)break;}return clamp(res,0.,1.);}
+float ao(vec3 p,vec3 n){float o=0.,s=1.;for(int i=1;i<=4;i++){float h=.03*float(i);o+=(h-map(p+n*h).x)*s;s*=.65;}return clamp(1.-o*6.,0.,1.);}
+vec3 env(vec3 d,float r){
+  vec3 c=mix(vec3(.006,.008,.012),vec3(.03,.036,.05),smoothstep(-.2,.7,d.y));
+  if(d.y>0.){vec2 q=d.xz/d.y;float w=.03+.5*r;
+    c+=vec3(.95,.97,1.)*2.4*(1.-smoothstep(.55,.55+w,abs(q.x-.2)))*(1.-smoothstep(1.,1.+w,abs(q.y+.1)));}
+  c+=vec3(.31,.49,1.)*2.*smoothstep(.84-.3*r,1.,dot(d,normalize(vec3(-.9,.3,-.4))));
+  c+=vec3(.1,.76,.69)*1.5*smoothstep(.84-.3*r,1.,dot(d,normalize(vec3(.95,.25,-.3))));
+  return c;}
+vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
+void main(){
+  vec2 uv=(gl_FragCoord.xy-.5*R)/R.y-SH;
+  vec3 ta=vec3(0.,.5,0.);
+  vec3 ro=ta+CAM.z*vec3(cos(CAM.y)*sin(CAM.x),sin(CAM.y),cos(CAM.y)*cos(CAM.x));
+  vec3 fw=normalize(ta-ro),rt=normalize(cross(fw,vec3(0,1,0))),up=cross(rt,fw);
+  vec3 rd=normalize(uv.x*rt+uv.y*up+FL*fw);
+  float t=1e9,id=-1.;
+  vec2 bb=box(ro,rd);
+  if(bb.x<bb.y&&bb.y>0.){float tt=max(bb.x,0.);
+    for(int i=0;i<96;i++){vec2 m=map(ro+rd*tt);if(m.x<.00035*tt){t=tt;id=m.y;break;}tt+=m.x;if(tt>bb.y)break;}}
+  if(id<0.&&rd.y<0.){t=-ro.y/rd.y;id=0.;}
+  vec3 col=vec3(0.);float fade=0.;
+  vec3 KEY=vec3(1.,.97,.93)*1.6;vec3 Ld=normalize(vec3(-.45,.85,.3));
+  vec3 RED=vec3(1.,.13,.2);
+  if(id>=0.){
+    vec3 p=ro+rd*t;
+    vec3 n=id==0.?vec3(0,1,0):nrm(p);
+    vec3 alb=vec3(.02);vec3 F0=vec3(.04);float rough=.5;vec3 emi=vec3(0.);float occ=1.;
+    float sh=shadow(p+n*.003,Ld);
+    if(id==0.){
+      // dark floor with a motion-detection grid in the camera's field of view
+      alb=vec3(.011,.013,.018)*(.85+.3*h1(floor(p.xz*90.)));rough=.68;F0=vec3(.03);
+      vec2 v=p.xz;float len=length(v);vec2 L=LD.xz;float ll=length(L);
+      float zone=0.,edge=0.;
+      if(ll>.05&&len>.01){L/=ll;float ca=dot(v/len,L);float ang=acos(clamp(ca,-1.,1.));
+        float aaA=fwidth(ang)+1e-4;
+        float rad=smoothstep(.95,1.15,len)*(1.-smoothstep(3.,3.8,len));
+        zone=(1.-smoothstep(.52-aaA,.52+aaA,ang))*rad*smoothstep(.05,.3,ll);
+        edge=(1.-smoothstep(.0,aaA*1.6,abs(ang-.52)))*rad*smoothstep(.05,.3,ll);}
+      if(zone>0.||edge>0.){
+        vec2 g=v/.2;vec2 f=abs(fract(g)-.5);vec2 aa=fwidth(g)*.9+1e-4;
+        float gl=max(smoothstep(.5-aa.x*1.5,.5,f.x),smoothstep(.5-aa.y*1.5,.5,f.y));
+        vec3 blue=vec3(.31,.49,1.);
+        emi+=blue*(gl*.1*zone+edge*.4);
+        // scanning arc moving outward
+        float sc=fract(T*.22);float arc=exp(-pow((len-(1.1+sc*2.6))*14.,2.))*zone*(1.-sc);
+        emi+=blue*arc*.7;
+        // cells where "motion" is detected
+        vec2 c=floor(g);float hv=h1(c+floor(T*1.4)*7.31);float hv2=h1(c*1.7+3.);
+        float on=step(.975,hv)*step(.4,hv2);
+        float inside=smoothstep(.06,.12,min(.5-f.x,.5-f.y));
+        emi+=vec3(1.,.69,.13)*on*inside*zone*.32;
+        emi+=RED*IR*zone*.05*exp(-len*.5);
+      }
+      if(len<1.8)occ=ao(p,n);
+      emi+=vec3(.1,.76,.69)*.05*exp(-max(len-.75,0.)*5.);
+      fade=exp(-.07*dot(p.xz,p.xz));
+    } else if(id<1.8){
+      // base and collar: satin graphite, status ring on top of the collar
+      alb=vec3(.035,.042,.052);rough=.42;F0=vec3(.045);
+      if(id>1.2){float rr=length(p.xz);
+        float ring=(1.-smoothstep(.0,.012,abs(rr-.765)))*smoothstep(.45,.49,p.y);
+        emi+=vec3(.1,.76,.69)*ring*(1.6+.6*sin(T*1.6));
+        alb*=.9+.2*step(.5,fract(p.y*60.))*step(p.y,.46);}
+      else{alb*=.8+.2*step(.5,fract(length(p.xz)*40.))*step(.07,p.y);}
+      occ=ao(p,n);fade=1.;
+    } else if(id<2.5){
+      vec3 q=BR*(p-C);vec3 nl=BR*n;
+      if(nl.z>.9&&q.z>.455){
+        // front plate: glossy black, faint red spill from the IR ring
+        alb=vec3(.008,.009,.012);rough=.12;F0=vec3(.05);
+        float rr=length(q.xy);emi+=RED*IR*.1*exp(-abs(rr-.272)*34.);
+      } else {
+        alb=vec3(.085,.095,.112);rough=.3;F0=vec3(.05);
+        float seam=1.-smoothstep(.0,.006,abs(q.z-.4));alb*=1.-.6*seam;
+      }
+      occ=.6+.4*ao(p,n);fade=1.;
+    } else if(id<3.5){
+      vec3 q=BR*(p-C);vec3 nl=BR*n;
+      alb=vec3(.012,.013,.016);rough=.35;F0=vec3(.05);
+      if(nl.z>.8){float rr=length(q.xy);alb*=.8+.6*step(.5,fract(rr*160.));rough=.22;}
+      else alb*=.7+.5*step(.5,fract(q.z*90.));
+      occ=.7+.3*ao(p,n);fade=1.;
+    } else if(id<4.5){
+      // coated lens glass with an inner iris
+      vec3 q=BR*(p-C);vec3 nl=BR*n;
+      alb=vec3(.003,.004,.008);rough=.05;F0=vec3(.2,.23,.28);
+      float film=clamp(dot(n,-rd),0.,1.);vec3 ir=.5+.5*cos(6.283*(vec3(.55,.25,0.)+film*1.4));F0*=mix(vec3(1.),ir*1.5,.55);
+      float rr=length(q.xy);
+      emi+=vec3(.31,.49,1.)*.12*(1.-smoothstep(.02,.06,abs(rr-.055)))*(.8+.2*sin(T*2.));
+      emi+=vec3(.31,.49,1.)*.04*(1.-smoothstep(0.,.03,rr));
+      fade=1.;
+    } else {
+      // IR LEDs
+      alb=vec3(.04,.012,.014);rough=.12;F0=vec3(.08);
+      emi+=RED*IR*(1.5+.25*sin(T*3.));
+      fade=1.;
+    }
+    float ndv=clamp(dot(n,-rd),0.,1.);vec3 rf=reflect(rd,n);
+    vec3 fr=F0+(1.-F0)*pow(1.-ndv,5.)*(1.-rough*.8);
+    vec3 hv=normalize(Ld-rd);float spec=pow(max(dot(n,hv),0.),mix(600.,24.,rough))*(1.-rough*.6)*2.;
+    col=alb*(max(dot(n,Ld),0.)*sh*KEY+vec3(.035,.04,.05)*(.55+.45*n.y))*occ
+       +env(rf,rough)*fr*mix(.4,1.,sh)*occ
+       +KEY*spec*fr*sh
+       +emi;
+  }
+  // soft glow around the lens: blue by day, red with night mode
+  vec3 pd=PL-ro;float dd=length(cross(rd,pd));if(dot(pd,rd)<0.)dd=9.;
+  col+=mix(vec3(.31,.49,1.)*.03,RED*.16,IR)/(1.+dd*dd*90.);
+  col=aces(col*1.15);col=pow(col,vec3(1./2.2));
+  vec3 bg=vec3(11.,15.,20.)/255.;
+  col=mix(bg,col,clamp(fade,0.,1.));
+  vec2 v=gl_FragCoord.xy/R-.5;col*=1.-.3*dot(v,v);
+  col+=(h1(gl_FragCoord.xy+fract(T)*91.)-.5)/180.;
+  o=vec4(col,1.);
+}
+</script>
+
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const pad=n=>String(n).padStart(2,'0');
+const hms=s=>{s=Math.max(0,Math.floor(s));return pad(Math.floor(s/3600)%24)+':'+pad(Math.floor(s/60)%60)+':'+pad(s%60);};
+const REPO='toolsbyjs/My_CCTV_Viewer';
+
+/* ---------- nav, progress, active link ---------- */
+const top=$('#top'),prog=$('#prog');
+const navA=$$('#navlinks a[href^="#"]');
+const secs=navA.map(a=>$(a.getAttribute('href'))).filter(Boolean);
+function onScroll(){
+  const y=scrollY,h=document.documentElement.scrollHeight-innerHeight;
+  top.classList.toggle('solid',y>30);
+  prog.style.transform=`scaleX(${h>0?y/h:0})`;
+  let cur=null;for(const s of secs){if(s.getBoundingClientRect().top<innerHeight*.35)cur=s;}
+  navA.forEach(a=>a.classList.toggle('on',!!cur&&a.getAttribute('href')==='#'+cur.id));
+}
+addEventListener('scroll',onScroll,{passive:true});onScroll();
+
+/* ---------- reveal + count-up ---------- */
+const revealObs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');revealObs.unobserve(e.target);}}),{rootMargin:'0px 0px -6% 0px'});
+$$('.rv').forEach(el=>revealObs.observe(el));
+const countObs=new IntersectionObserver(es=>es.forEach(e=>{
+  if(!e.isIntersecting)return;countObs.unobserve(e.target);
+  const el=e.target,to=+el.dataset.count;if(RM||!to)return;const t0=performance.now();
+  const step=t=>{const k=clamp((t-t0)/1400,0,1);el.textContent=Math.round(to*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(step);};requestAnimationFrame(step);
+}),{threshold:.6});
+$$('[data-count]').forEach(el=>countObs.observe(el));
+
+/* ---------- lightbox ---------- */
+const lb=$('#lightbox');
+document.addEventListener('click',e=>{
+  const z=e.target.closest('[data-zoom]');if(!z)return;
+  const img=z.tagName==='IMG'?z:$('img',z);lb.querySelector('img').src=img.currentSrc||img.src;lb.querySelector('img').alt=img.alt;lb.classList.add('open');
+});
+lb.addEventListener('click',()=>lb.classList.remove('open'));
+
+/* ---------- the real clock: on-screen display, wall timestamps, day/night ---------- */
+const osdTime=$('#osdTime'),osdDate=$('#osdDate'),osdMode=$('#osdMode'),clks=$$('.cw .clk');
+const hourNow=()=>{const d=new Date();return d.getHours()+d.getMinutes()/60;};
+let irOn=(()=>{const h=hourNow();return h>=19||h<6.5;})(), irAuto=true, ir=irOn?1:0;
+function irText(){
+  const d=new Date(),t=pad(d.getHours())+':'+pad(d.getMinutes());
+  $('#irLine').textContent=irOn?'Night mode: infrared on':'Day mode: infrared off';
+  $('#irSub').textContent=irAuto?`it's ${t} on your device's clock · click to switch`:'switched by you · click again to switch';
+  osdMode.textContent=irOn?'NIGHT · IR':'DAY';osdMode.classList.toggle('night',irOn);
+}
+function tick(){
+  const d=new Date(),t=pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
+  osdTime.textContent=t;clks.forEach(c=>c.textContent=t);
+  osdDate.textContent=d.toLocaleDateString(undefined,{weekday:'short',day:'2-digit',month:'short',year:'numeric'});
+  if(d.getSeconds()===0)irText();
+}
+tick();irText();setInterval(tick,1000);
+
+/* ---------- WebGL hero: a turret camera on a dark floor ---------- */
+const hero=$('#hero'),cv=$('#gl');
+let mx=0,my=0,tmx=0,tmy=0,heroVis=true,scrollK=0,pointerIn=false,lastMove=-1e9;
+let pan=null,tilt=.2;
+const copyEl=$('.hero-copy .in');const calls=[$('#c0'),$('#c1'),$('#c2')];
+const gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});
+let prog3=null,U={},q=innerWidth<760?.6:.8,W=0,H=0,cam=null,ptr=null;
+function sh(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){console.warn(gl.getShaderInfoLog(s));return null;}return s;}
+if(gl){
+  const vs=sh(gl.VERTEX_SHADER,'#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}');
+  const fs=sh(gl.FRAGMENT_SHADER,$('#fs').textContent.trim());
+  if(vs&&fs){prog3=gl.createProgram();gl.attachShader(prog3,vs);gl.attachShader(prog3,fs);gl.linkProgram(prog3);
+    if(!gl.getProgramParameter(prog3,gl.LINK_STATUS)){console.warn(gl.getProgramInfoLog(prog3));prog3=null;}}
+}
+if(!prog3){document.documentElement.classList.add('nogl');calls.forEach(c=>c.style.display='none');$('.hint').style.display='none';}
+else{
+  gl.useProgram(prog3);gl.bindVertexArray(gl.createVertexArray());
+  ['R','T','CAM','SH','FL','BR','LD','PL','IR'].forEach(k=>U[k]=gl.getUniformLocation(prog3,k));
+}
+function size(){
+  W=hero.clientWidth;H=hero.clientHeight;const dpr=Math.min(devicePixelRatio||1,1.75);
+  cv.width=Math.max(2,Math.round(W*dpr*q));cv.height=Math.max(2,Math.round(H*dpr*q));
+  if(gl)gl.viewport(0,0,cv.width,cv.height);
+}
+function layout(){
+  const asp=W/H,wide=W>760;
+  let shx,shy,dist;
+  if(wide){shx=clamp(.24*asp,.2,.6);shy=-.03;dist=clamp(6.9-asp*.6,5.4,6.4);}
+  else{const reg=Math.min(W*.88,360),cy=H-reg*.5-22;shx=0;shy=(H/2-cy)/H;dist=clamp(Math.max(2.3*H/(reg*.7),3.2*H/(.72*W)),3.4,16);}
+  return{shx,shy,dist};
+}
+const C=[0,.62,0];
+const nv=v=>{const l=Math.hypot(...v);return v.map(x=>x/l)},cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+function camera(t){
+  const lo=layout();
+  const az=.62+Math.sin(t*.11)*.22+mx*.3,el=.36+my*.1+scrollK*.45,dist=lo.dist*(1+scrollK*.35),FL=1.6;
+  const ta=[0,.5,0],ro=[ta[0]+dist*Math.cos(el)*Math.sin(az),ta[1]+dist*Math.sin(el),ta[2]+dist*Math.cos(el)*Math.cos(az)];
+  const fw=nv([ta[0]-ro[0],ta[1]-ro[1],ta[2]-ro[2]]),rt=nv(cr(fw,[0,1,0])),up=cr(rt,fw);
+  return{az,el,dist,FL,ro,fw,rt,up,shx:lo.shx,shy:lo.shy};
+}
+function project(c,P){const d=[P[0]-c.ro[0],P[1]-c.ro[1],P[2]-c.ro[2]];const z=dot3(d,c.fw);const u=dot3(d,c.rt)/z*c.FL+c.shx,v=dot3(d,c.up)/z*c.FL+c.shy;return[u*H+W/2,H/2-v*H];}
+function rayAt(c,px,py){const u=(px-W/2)/H-c.shx,v=(H/2-py)/H-c.shy;return nv([u*c.rt[0]+v*c.up[0]+c.FL*c.fw[0],u*c.rt[1]+v*c.up[1]+c.FL*c.fw[1],u*c.rt[2]+v*c.up[2]+c.FL*c.fw[2]]);}
+function onCam(c,px,py){
+  const rd=rayAt(c,px,py),oc=[c.ro[0],c.ro[1]-.55,c.ro[2]];const b=dot3(oc,rd),cc=dot3(oc,oc)-.95*.95;return b*b-cc>0&&b<0;
+}
+// where the lens should look: at the pointer when it's moving, otherwise a slow patrol (like a tour)
+function aim(t,c){
+  let tp,tt;
+  const active=pointerIn&&ptr&&(performance.now()-lastMove<3500);
+  if(active){
+    // point the lens at the pointer's ray, at the depth of the camera
+    const rd=rayAt(c,ptr[0],ptr[1]);const k=dot3([C[0]-c.ro[0],C[1]-c.ro[1],C[2]-c.ro[2]],rd);
+    const P=[c.ro[0]+rd[0]*k*.55,c.ro[1]+rd[1]*k*.55,c.ro[2]+rd[2]*k*.55];
+    const d=[P[0]-C[0],P[1]-C[1],P[2]-C[2]];
+    tp=Math.atan2(d[0],d[2]);tt=Math.atan2(d[1],Math.hypot(d[0],d[2]));
+    let dp=tp-c.az;dp=Math.atan2(Math.sin(dp),Math.cos(dp));tp=c.az+clamp(dp,-1.25,1.25);
+  }else{tp=c.az-.35+Math.sin(t*.32)*.85;tt=.08+Math.sin(t*.21)*.08;}
+  tt=clamp(tt,-.12,.62);
+  if(pan===null)pan=tp;
+  pan+=(tp-pan)*.045;tilt+=(tt-tilt)*.045;
+}
+function ballMats(){
+  const cp=Math.cos(pan),sp=Math.sin(pan),ct=Math.cos(tilt),st=Math.sin(tilt);
+  // local -> world: columns are the local axes in world space
+  const ex=[cp,0,-sp],ez=[sp*ct,st,cp*ct],ey=cr(ez,ex);
+  // world -> local = transpose; WebGL wants column-major
+  const BR=new Float32Array([ex[0],ey[0],ez[0], ex[1],ey[1],ez[1], ex[2],ey[2],ez[2]]);
+  return{BR,ez,ex,ey};
+}
+let last=performance.now(),ema=16,frames=0,t0=performance.now(),tFix=6;
+function frame(now){
+  if(!prog3)return;
+  now=now||performance.now();
+  const dt=now-last;last=now;
+  if(heroVis&&!document.hidden){
+    ema=ema*.95+dt*.05;frames++;
+    if(!RM&&frames>90&&ema>26&&q>.42){q=Math.max(.42,q-.12);size();frames=0;}
+    mx+=(tmx-mx)*.05;my+=(tmy-my)*.05;
+    const t=RM?tFix:(now-t0)/1000;
+    cam=camera(t);
+    if(RM){pan=cam.az-.4;tilt=.12;}else aim(t,cam);
+    ir+=((irOn?1:0)-ir)*(RM?1:.06);
+    const m=ballMats();const PL=[C[0]+m.ez[0]*.5,C[1]+m.ez[1]*.5,C[2]+m.ez[2]*.5];
+    gl.uniform2f(U.R,cv.width,cv.height);gl.uniform1f(U.T,t);gl.uniform3f(U.CAM,cam.az,cam.el,cam.dist);
+    gl.uniform2f(U.SH,cam.shx,cam.shy);gl.uniform1f(U.FL,cam.FL);gl.uniformMatrix3fv(U.BR,false,m.BR);
+    gl.uniform3f(U.LD,m.ez[0],m.ez[1],m.ez[2]);gl.uniform3f(U.PL,PL[0],PL[1],PL[2]);gl.uniform1f(U.IR,ir);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    // callouts: lens, a point in the motion zone, the collar
+    const zl=Math.hypot(m.ez[0],m.ez[2])||1;
+    const anchors=[[C[0]+m.ez[0]*.6,C[1]+m.ez[1]*.6,C[2]+m.ez[2]*.6],[m.ez[0]/zl*2.1,0,m.ez[2]/zl*2.1],[cam.rt[0]*.93,.07,cam.rt[2]*.93]];
+    const cr2=copyEl.getBoundingClientRect(),hr=hero.getBoundingClientRect(),wide=W>760;
+    anchors.forEach((P,i)=>{const[x,y]=project(cam,P);const c=calls[i];const left=x>W-330;c.classList.toggle('l',left);
+      c.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+      const lx0=left?x-300:x;
+      const hitsCopy=wide&&lx0<cr2.right-hr.left+10&&y-90<cr2.bottom-hr.top&&y>cr2.top-hr.top;
+      const off=x<10||x>W-10||y<120||y>H-40;
+      c.classList.toggle('show',scrollK<.35&&!hitsCopy&&!off);});
+  }
+  if(!RM)requestAnimationFrame(frame);
+}
+if(prog3){
+  size();
+  new ResizeObserver(()=>{size();if(RM)requestAnimationFrame(frame);}).observe(hero);
+  new IntersectionObserver(es=>{heroVis=es[0].isIntersecting;},{threshold:0}).observe(hero);
+  requestAnimationFrame(frame);
+  hero.addEventListener('pointermove',e=>{
+    const r=hero.getBoundingClientRect();tmx=(e.clientX-r.left)/r.width*2-1;tmy=-((e.clientY-r.top)/r.height*2-1);
+    ptr=[e.clientX-r.left,e.clientY-r.top];pointerIn=true;lastMove=performance.now();
+    if(cam)hero.style.cursor=onCam(cam,ptr[0],ptr[1])?'pointer':'';
+  });
+  hero.addEventListener('pointerleave',()=>{tmx=0;tmy=0;pointerIn=false;});
+  hero.addEventListener('click',e=>{
+    if(e.target.closest('a,button')||!cam)return;const r=hero.getBoundingClientRect();
+    if(onCam(cam,e.clientX-r.left,e.clientY-r.top)){irOn=!irOn;irAuto=false;irText();if(RM)requestAnimationFrame(frame);}
+  });
+  addEventListener('scroll',()=>{scrollK=clamp(scrollY/(hero.offsetHeight||1),0,1);},{passive:true});
+}
+
+/* ---------- video wall: hover glow + layout buttons ---------- */
+const wall=$('#wall');
+$$('.cw').forEach(el=>el.addEventListener('pointermove',e=>{const r=el.getBoundingClientRect();el.style.setProperty('--mx',(e.clientX-r.left)+'px');el.style.setProperty('--my',(e.clientY-r.top)+'px');}));
+$$('.wall-bar button').forEach(b=>b.addEventListener('click',()=>{
+  $$('.wall-bar button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  const n=+b.dataset.cols;wall.style.gridTemplateColumns=innerWidth<=600?'':`repeat(${n},minmax(0,1fr))`;
+  $$('.cw',wall).forEach((c,i)=>{c.style.display=n===1&&i>0?'none':n===2&&i>3?'none':'';});
+}));
+
+/* ---------- screens: monitor tilt, glare, tabs ---------- */
+const mon=$('#mon'),monTilt=$('#monTilt'),monScreen=$('#monScreen');
+let ty=0;
+function monScroll(){
+  if(RM)return;const r=mon.getBoundingClientRect();const k=clamp((innerHeight-r.top)/(innerHeight*.75),0,1);
+  monTilt.style.setProperty('--tx',(20*(1-k)).toFixed(2)+'deg');monTilt.style.setProperty('--ty',ty.toFixed(2)+'deg');
+}
+addEventListener('scroll',monScroll,{passive:true});monScroll();
+mon.addEventListener('pointermove',e=>{
+  const r=monScreen.getBoundingClientRect();const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+  monScreen.style.setProperty('--gx',(x*100)+'%');monScreen.style.setProperty('--gy',(y*100)+'%');
+  ty=(x-.5)*8;monScroll();
+});
+mon.addEventListener('pointerleave',()=>{ty=0;monScroll();});
+const seg=$('#seg'),segB=$$('button',seg),scrI=$$('img',monScreen),scrD=$$('.scr-d');
+function pickScreen(i){
+  segB.forEach((b,j)=>b.setAttribute('aria-selected',j===i));scrI.forEach((m,j)=>m.classList.toggle('on',j===i));
+  scrD.forEach((d,j)=>d.classList.toggle('on',j===i));seg.style.setProperty('--k',i);
+}
+segB.forEach((b,i)=>b.addEventListener('click',()=>pickScreen(i)));
+seg.addEventListener('keydown',e=>{const i=segB.indexOf(document.activeElement);if(i<0)return;
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();const n=(i+(e.key==='ArrowRight'?1:3))%4;pickScreen(n);segB[n].focus();}});
+
+/* ---------- playback timeline (demo data) ---------- */
+let seed=20261207;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+const segs=[];
+{let s=0;while(s<86400){const len=1800+rnd()*9000;segs.push({a:s,b:Math.min(86400,s+len),k:'cont'});s+=len+60+rnd()*600;}
+ for(let i=0;i<26;i++){const a=rnd()*86000;segs.push({a,b:a+30+rnd()*330,k:'mot'});}
+ for(let i=0;i<5;i++){const a=rnd()*86000;segs.push({a,b:a+20+rnd()*100,k:'alm'});}}
+const KC={cont:'var(--live)',mot:'var(--warn)',alm:'var(--danger)'},KN={cont:'Continuous',mot:'Motion',alm:'Alarm'};
+const SPANS=[86400,21600,3600,600,120],STEPS={86400:7200,21600:1800,3600:600,600:60,120:15};
+const track=$('#track'),lane=$('#lane'),ticks=$('#ticks'),curEl=$('#cur');
+let span=86400,v0=0,cur=14*3600+32*60+7,speed=1,playing=false;
+// make the demo show one motion event right at the start
+segs.push({a:cur-40,b:cur+95,k:'mot'});
+function typeAt(s){let k=null;for(const g of segs){if(s>=g.a&&s<g.b){if(g.k==='alm')return'alm';if(g.k==='mot')k='mot';else if(!k)k='cont';}}return k;}
+function center(){v0=clamp(cur-span/2,0,86400-span);}
+function draw(){
+  lane.innerHTML=segs.filter(g=>g.b>v0&&g.a<v0+span).sort((a,b)=>(a.k==='cont'?0:1)-(b.k==='cont'?0:1)).map(g=>{
+    const l=(Math.max(g.a,v0)-v0)/span*100,w=Math.max(.35,(Math.min(g.b,v0+span)-Math.max(g.a,v0))/span*100);
+    return `<i class="sg ${g.k}" style="left:${l}%;width:${w}%;--c:${KC[g.k]}"></i>`;}).join('');
+  let st=STEPS[span];const tw=track.clientWidth||600;while(tw/(span/st)<52)st*=2;let h='';for(let s=Math.ceil(v0/st)*st;s<=v0+span;s+=st){const l=(s-v0)/span*100;if(l<3||l>97)continue;
+    h+=`<span class="tk" style="left:${l}%">${span<=120?hms(s):hms(s).slice(0,5)}</span>`;}
+  ticks.innerHTML=h;
+  $('#pbRange').textContent=hms(v0)+' – '+hms(Math.min(86399,v0+span-1));
+  $$('#zooms [data-span]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.span===span));
+  place();
+}
+function place(){
+  curEl.style.left=((cur-v0)/span*100)+'%';
+  const k=typeAt(cur),t=hms(cur);
+  $('#pbTime').textContent=t;const ty=$('#pbType');ty.textContent=k?KN[k]:'No recording';ty.style.color=k?KC[k]:'';ty.style.borderColor=k?KC[k]:'';
+  track.setAttribute('aria-valuenow',Math.floor(cur));track.setAttribute('aria-valuetext',t+(k?', '+KN[k]:', no recording'));
+  $$('.vw').forEach((w,i)=>{w.querySelector('.tm').textContent=t;
+    const kk=i===0?k:typeAt((cur+i*4111)%86400);w.querySelector('.ty b').textContent=kk?KN[kk]:'—';
+    w.style.setProperty('--ec',kk?KC[kk]:'var(--mute)');w.classList.toggle('ev',!!kk&&kk!=='cont');});
+}
+function setCur(s){cur=clamp(s,0,86399);if(cur<v0||cur>v0+span)center(),draw();else place();}
+function fromX(x){const r=track.getBoundingClientRect();return v0+clamp((x-r.left)/r.width,0,1)*span;}
+let drag=false;
+track.addEventListener('pointerdown',e=>{drag=true;track.setPointerCapture(e.pointerId);setCur(fromX(e.clientX));});
+track.addEventListener('pointermove',e=>{if(drag)setCur(fromX(e.clientX));});
+track.addEventListener('pointerup',()=>drag=false);
+track.addEventListener('keydown',e=>{const st=span/100;
+  if(e.key==='ArrowLeft'||e.key==='ArrowDown'){e.preventDefault();setCur(cur-st);}
+  else if(e.key==='ArrowRight'||e.key==='ArrowUp'){e.preventDefault();setCur(cur+st);}
+  else if(e.key==='PageUp'){e.preventDefault();setCur(cur+span/4);}else if(e.key==='PageDown'){e.preventDefault();setCur(cur-span/4);}
+  else if(e.key==='Home'){e.preventDefault();setCur(0);}else if(e.key==='End'){e.preventDefault();setCur(86399);}});
+$$('#zooms button').forEach(b=>b.addEventListener('click',()=>{
+  if(b.dataset.span){span=+b.dataset.span;center();}
+  else if(b.dataset.z){const i=SPANS.indexOf(span)+(b.dataset.z==='+1'?1:-1);span=SPANS[clamp(i,0,SPANS.length-1)];center();}
+  else if(b.dataset.mv){v0=clamp(v0+(+b.dataset.mv)*span/2,0,86400-span);}
+  draw();}));
+$$('#speeds [data-s]').forEach(b=>b.addEventListener('click',()=>{speed=+b.dataset.s;$$('#speeds [data-s]').forEach(x=>x.setAttribute('aria-pressed',x===b));}));
+const playBtn=$('#pbPlay'),PLAY='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>',PAUSE='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+let pLast=0;
+function pbLoop(t){if(!playing)return;const dt=pLast?(t-pLast)/1000:0;pLast=t;
+  cur+=dt*speed;if(cur>=86399){cur=86399;togglePlay(false);}
+  if(cur>v0+span*.98){center();draw();}else place();requestAnimationFrame(pbLoop);}
+function togglePlay(on){playing=on;playBtn.innerHTML=on?PAUSE:PLAY;playBtn.setAttribute('aria-label',on?'Pause':'Play');playBtn.setAttribute('aria-pressed',on);if(on){pLast=0;requestAnimationFrame(pbLoop);}}
+playBtn.addEventListener('click',()=>togglePlay(!playing));
+center();draw();
+new ResizeObserver(()=>draw()).observe(track);
+
+/* ---------- terminal: type when seen, copy ---------- */
+const pre=$('#termPre');const termHTML=pre.innerHTML;
+const cmds='adb connect <TV-IP>\nadb install -r MyCCTV-<version>-android-googletv.apk';
+$('#copyBtn').addEventListener('click',async e=>{
+  try{await navigator.clipboard.writeText(cmds);e.target.textContent='Copied';}catch{e.target.textContent='Select and copy';}
+  setTimeout(()=>e.target.textContent='Copy',1600);
+});
+if(!RM){
+  const termObs=new IntersectionObserver(es=>{if(!es[0].isIntersecting)return;termObs.disconnect();
+    const tmp=document.createElement('div');tmp.innerHTML=termHTML;const nodes=[...tmp.childNodes];pre.innerHTML='';
+    const caret=document.createElement('span');caret.className='caret';pre.appendChild(caret);
+    let ni=0;
+    const next=()=>{
+      if(ni>=nodes.length)return;
+      const nd=nodes[ni++];
+      if(nd.nodeType===3){let k=0;const txt=nd.textContent;const tn=document.createTextNode('');pre.insertBefore(tn,caret);
+        if(!txt.length){next();return;}
+        const ty=()=>{tn.textContent=txt.slice(0,++k);if(k<txt.length)setTimeout(ty,txt[k-1]==='\n'?260:14+Math.random()*26);else next();};ty();}
+      else{pre.insertBefore(nd,caret);setTimeout(next,nd.classList.contains('ok')?500:200);}
+    };
+    setTimeout(next,300);
+  },{threshold:.5});
+  termObs.observe(pre);
+}
+
+/* ---------- keycaps react to the real keyboard ---------- */
+const keyEls=$$('.key');
+function keyFor(e){const k=e.key;if(k==='='||k==='+')return'+';if(k==='_')return'-';return k.length===1?k.toLowerCase():k;}
+const typing=e=>e.target.closest&&e.target.closest('input,textarea');
+addEventListener('keydown',e=>{if(typing(e))return;const k=keyFor(e);keyEls.forEach(el=>{if(el.dataset.k===k)el.classList.add('down');});});
+addEventListener('keyup',e=>{const k=keyFor(e);keyEls.forEach(el=>{if(el.dataset.k===k)el.classList.remove('down');});});
+addEventListener('blur',()=>keyEls.forEach(el=>el.classList.remove('down')));
+
+/* ---------- downloads: suggested platform + newest release from GitHub ---------- */
+const ua=navigator.userAgent;
+const mine=/Android/i.test(ua)?'android':/Windows/i.test(ua)?'windows':/Macintosh|Mac OS X/i.test(ua)?'macos':null;
+if(mine){const card=$(`.dl[data-kind="${mine}"]`);if(card)card.classList.add('suggested');}
+const fmtSize=b=>(b/1048576).toFixed(1)+' MB';
+fetch('https://api.github.com/repos/'+REPO+'/releases/latest',{headers:{Accept:'application/vnd.github+json'}})
+  .then(r=>{if(!r.ok)throw new Error(r.status);return r.json();})
+  .then(rel=>{
+    const version=(rel.tag_name||'').replace(/^v/,'');
+    const date=rel.published_at?new Date(rel.published_at).toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}):'';
+    $('#release-line').textContent='Version '+version+(date?', released '+date:'')+'.';
+    if(version)$('#ver-tag').textContent='v'+version;
+    const found={};
+    (rel.assets||[]).forEach(a=>{const kind=/windows/i.test(a.name)?'windows':/android/i.test(a.name)?'android':/macos/i.test(a.name)?'macos':null;if(kind)found[kind]=a;});
+    $$('.dl').forEach(card=>{
+      const a=found[card.dataset.kind],meta=$('.meta',card);
+      if(a){$('.btn',card).href=a.browser_download_url;meta.textContent=a.name+' · '+fmtSize(a.size);}
+      else{card.classList.add('missing');meta.textContent='Not in this release yet: see all releases.';}
+    });
+    const main=$('#main-download');
+    if(mine&&found[mine]){const names={windows:'Windows',android:'Android',macos:'Mac'};main.href=found[mine].browser_download_url;main.lastChild.textContent='Download for '+names[mine];}
+    $('#version-line').textContent='Version '+version+' · H.264 and H.265 cameras · RTSP · Dahua-compatible recorders';
+  })
+  .catch(()=>{$('#release-line').textContent='Downloads are on the GitHub releases page.';});
+
+/* ---------- section menu (Ctrl+K) ---------- */
+const pal=$('#pal'),palIn=$('#palIn'),palList=$('#palList');
+const items=[
+  ['Download','Action',()=>$('#download').scrollIntoView({behavior:RM?'auto':'smooth'})],
+  ['Switch the camera’s night mode','Action',()=>{scrollTo({top:0,behavior:RM?'auto':'smooth'});irOn=!irOn;irAuto=false;irText();if(RM&&prog3)requestAnimationFrame(frame);}],
+  ['Features','Section','#features'],['Screens','Section','#screens'],['Playback timeline','Section','#playback'],
+  ['Cameras on another router','Section','#routers'],['Which TVs','Section','#tvs'],['Remote and keyboard','Section','.remote'],
+  ['Download','Section','#download'],['First steps','Section','#start'],['Questions','Section','#faq'],['Documentation','Section','#docs'],
+  ['GitHub repository','Link',()=>location.href='https://github.com/toolsbyjs/My_CCTV_Viewer'],
+  ['All releases and checksums','Link',()=>location.href='https://github.com/toolsbyjs/My_CCTV_Viewer/releases'],
+  ['Troubleshooting','Link',()=>location.href='https://github.com/toolsbyjs/My_CCTV_Viewer/blob/main/TROUBLESHOOTING.md'],
+  ['Changelog','Link',()=>location.href='https://github.com/toolsbyjs/My_CCTV_Viewer/blob/main/CHANGELOG.md']
+];
+let palSel=0,palView=items;
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function renderPal(){
+  const qq=palIn.value.trim().toLowerCase();
+  palView=items.filter(it=>!qq||it[0].toLowerCase().includes(qq)||it[1].toLowerCase().includes(qq));
+  palSel=clamp(palSel,0,Math.max(0,palView.length-1));
+  palList.innerHTML=palView.length?palView.map((it,i)=>`<li data-i="${i}" class="${i===palSel?'on':''}" role="option" aria-selected="${i===palSel}">${esc(it[0])}<small>${esc(it[1])}</small></li>`).join(''):'<div class="empty">No matches</div>';
+}
+function runPal(i){const it=palView[i];if(!it)return;closePal();if(typeof it[2]==='function')it[2]();else $(it[2]).scrollIntoView({behavior:RM?'auto':'smooth',block:'start'});}
+let palPrev=null;
+function openPal(){palPrev=document.activeElement;pal.classList.add('open');palIn.value='';palSel=0;renderPal();setTimeout(()=>palIn.focus(),10);}
+function closePal(){if(!pal.classList.contains('open'))return;pal.classList.remove('open');if(palPrev&&palPrev.focus)palPrev.focus();}
+$('#palBtn').addEventListener('click',openPal);
+pal.addEventListener('click',e=>{if(e.target===pal)closePal();const li=e.target.closest('li');if(li)runPal(+li.dataset.i);});
+palList.addEventListener('mousemove',e=>{const li=e.target.closest('li');if(li&&+li.dataset.i!==palSel){palSel=+li.dataset.i;renderPal();}});
+palIn.addEventListener('input',()=>{palSel=0;renderPal();});
+palIn.addEventListener('keydown',e=>{
+  if(e.key==='ArrowDown'){e.preventDefault();palSel=(palSel+1)%Math.max(1,palView.length);renderPal();}
+  else if(e.key==='ArrowUp'){e.preventDefault();palSel=(palSel-1+palView.length)%Math.max(1,palView.length);renderPal();}
+  else if(e.key==='Enter'){e.preventDefault();runPal(palSel);}
+});
+addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();pal.classList.contains('open')?closePal():openPal();}
+  else if(e.key==='Escape'){closePal();lb.classList.remove('open');}
+});
+}
+</script>
 </body>
 </html>
